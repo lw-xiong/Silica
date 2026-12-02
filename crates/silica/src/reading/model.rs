@@ -408,8 +408,18 @@ pub fn build_with(
     let mut footnotes = Vec::new();
     if let Some((section, offsets)) = b.footnote_section(&doc) {
         // * The appended section needs a start of its own, or an offset
-        //   inside a definition resolves past the end of the list.
-        starts.push(offsets.iter().copied().min().unwrap_or(doc.source.len()));
+        //   inside a definition resolves past the end of the list. It is
+        //   clamped to the last block's: `starts` is what `block_at`
+        //   binary-searches and stays index-aligned with `blocks`, and an
+        //   inline footnote's reference sits mid-note, which would otherwise
+        //   leave the list unsorted.
+        let at = offsets
+            .iter()
+            .copied()
+            .min()
+            .unwrap_or(doc.source.len())
+            .max(starts.last().copied().unwrap_or(0));
+        starts.push(at);
         blocks.push(section);
         footnotes = offsets;
     }
@@ -584,8 +594,10 @@ struct FootnoteState {
     definitions: Vec<String>,
     /// Labels in order of first reference; index + 1 is the number.
     numbers: Vec<String>,
-    /// Inline footnotes keyed by generated label.
-    inline: Vec<(String, RichText)>,
+    /// Inline footnotes keyed by generated label, with the byte offset the
+    /// reference was written at: where a footnote with no definition of its
+    /// own points.
+    inline: Vec<(String, RichText, usize)>,
 }
 
 fn collect_definitions(blocks: &[Block<'_>]) -> Vec<String> {
@@ -1124,7 +1136,9 @@ impl<'v> Builder<'v> {
             InlineKind::InlineFootnote(children) => {
                 let label = format!("inline-{}", self.footnotes.inline.len() + 1);
                 let body = self.rich(children);
-                self.footnotes.inline.push((label.clone(), body));
+                self.footnotes
+                    .inline
+                    .push((label.clone(), body, inline.span.start));
                 let n = self.footnote_number(&label);
                 self.footnote_ref(acc, n);
             }
@@ -1185,29 +1199,32 @@ impl<'v> Builder<'v> {
         for (i, label) in labels.iter().enumerate() {
             let n = i + 1;
             let mut at = None;
-            let body =
-                if let Some((_, text)) = self.footnotes.inline.iter().find(|(l, _)| l == label) {
-                    vec![RBlock::Paragraph(vec![Segment::Text(text.clone())])]
-                } else {
-                    let mut found = None;
-                    silica_markdown::walk_blocks(&doc.blocks, &mut |b| {
-                        if found.is_none() {
-                            if let BlockKind::FootnoteDefinition { label: l, children } = &b.kind {
-                                if l == label {
-                                    found = Some(children);
-                                    at = Some(b.span.start);
-                                }
+            let body = if let Some((_, text, at_ref)) =
+                self.footnotes.inline.iter().find(|(l, _, _)| l == label)
+            {
+                at = Some(*at_ref);
+                vec![RBlock::Paragraph(vec![Segment::Text(text.clone())])]
+            } else {
+                let mut found = None;
+                silica_markdown::walk_blocks(&doc.blocks, &mut |b| {
+                    if found.is_none() {
+                        if let BlockKind::FootnoteDefinition { label: l, children } = &b.kind {
+                            if l == label {
+                                found = Some(children);
+                                at = Some(b.span.start);
                             }
                         }
-                    });
-                    match found {
-                        Some(children) => self.blocks(children, false),
-                        None => Vec::new(),
                     }
-                };
-            // * An inline footnote is written where it is referenced, and a
-            //   label nothing defines has nowhere else to point either.
-            offsets.push(at.unwrap_or(0));
+                });
+                match found {
+                    Some(children) => self.blocks(children, false),
+                    None => Vec::new(),
+                }
+            };
+            // * An inline footnote is written where it is referenced and
+            //   carries that offset; only a label nothing defines has
+            //   nowhere to point and falls back to the end of the note.
+            offsets.push(at.unwrap_or(doc.source.len()));
             out.push((n, body));
         }
         Some((RBlock::Footnotes(out), offsets))
@@ -2287,11 +2304,30 @@ mod tests {
             m.footnotes,
             vec![
                 text.find("[^b]: ").unwrap(),
-                0,
+                text.find("^[inline]").unwrap(),
                 text.find("[^a]: ").unwrap()
             ],
-            "b is 1, the inline one is 2, a is 3"
+            "b is 1, the inline one points at its own reference, a is 3"
         );
+    }
+
+    /// The Footnotes block is appended after every parsed block, so its start
+    /// would land after the last block's; an inline footnote's reference sits
+    /// mid-note, which must not leave `starts` unsorted or misaligned with
+    /// `blocks` — `block_at` binary-searches the list.
+    #[test]
+    fn an_inline_footnote_leaves_starts_sorted() {
+        let text = "First paragraph with a note^[the inline note]\n\nSecond paragraph\n";
+        let m = build("Self.md", text, &stub());
+        assert_eq!(m.blocks.len(), m.starts.len());
+        assert!(
+            m.starts.windows(2).all(|w| w[0] <= w[1]),
+            "starts unsorted: {:?}",
+            m.starts
+        );
+        let reference = text.find("^[").unwrap();
+        assert_eq!(m.footnotes, vec![reference]);
+        assert_eq!(m.block_at(reference), m.block_at(0));
     }
 
     #[test]
