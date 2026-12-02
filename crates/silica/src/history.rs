@@ -134,7 +134,10 @@ impl History {
                 Err(_) => continue,
             };
             // Keep the largest byte count per stamp (any counter suffix is fine).
-            by_stamp.entry(stamp).or_insert(bytes);
+            by_stamp
+                .entry(stamp)
+                .and_modify(|b| *b = (*b).max(bytes))
+                .or_insert(bytes);
         }
         let mut versions: Vec<Version> = by_stamp
             .into_iter()
@@ -152,13 +155,26 @@ impl History {
         let Ok(entries) = std::fs::read_dir(&dir) else {
             return None;
         };
+        // Two saves in one nanosecond share the stamp and differ by counter;
+        // readdir order is arbitrary, so pick the highest counter — the
+        // later save — rather than whichever entry the walk reached first.
+        let mut best: Option<(u64, String)> = None;
         for e in entries.flatten() {
             let name = e.file_name().to_string_lossy().into_owned();
-            if name.starts_with(&prefix) && name.ends_with(".md") {
-                return std::fs::read_to_string(dir.join(&name)).ok();
+            if !name.starts_with(&prefix) || !name.ends_with(".md") {
+                continue;
+            }
+            let counter = name
+                .strip_suffix(".md")
+                .and_then(|s| s.rsplit('-').next())
+                .and_then(|s| s.parse::<u64>().ok())
+                .unwrap_or(0);
+            if best.as_ref().is_none_or(|(c, _)| counter > *c) {
+                best = Some((counter, name));
             }
         }
-        None
+        let (_, name) = best?;
+        std::fs::read_to_string(dir.join(name)).ok()
     }
 }
 
@@ -264,6 +280,25 @@ mod tests {
     }
 
     #[test]
+    fn two_saves_in_one_nanosecond_list_and_read_the_larger_one() {
+        let (_dir, history) = temp_store();
+        // The counter suffix is what separates two saves in one nanosecond;
+        // the picker's byte count and the bytes read() returns must both
+        // describe the later of the two.
+        let dir = history.note_dir("A.md");
+        std::fs::create_dir_all(&dir).unwrap();
+        let stamp = 1_700_000_000_000_000_000u64;
+        std::fs::write(dir.join(format!("{stamp}-7.md")), "small\n").unwrap();
+        std::fs::write(dir.join(format!("{stamp}-9.md")), "much larger snapshot\n").unwrap();
+        let versions = history.list("A.md");
+        assert_eq!(versions.len(), 1);
+        assert_eq!(versions[0].bytes as usize, "much larger snapshot\n".len());
+        assert_eq!(
+            history.read("A.md", stamp).as_deref(),
+            Some("much larger snapshot\n")
+        );
+    }
+
     fn snapshots_within_same_nanosecond_do_not_collide() {
         let (_dir, history) = temp_store();
         // Two saves back-to-back will land in the same nanosecond most of the
