@@ -56,7 +56,7 @@ pub fn merge(base: &str, ours: &str, theirs: &str) -> (String, usize) {
 
     let mut out: Vec<String> = base[..prefix].to_vec();
     let mut conflicts = 0;
-    conflicts += apply(base_mid, &our_hunks, &their_hunks, &mut out);
+    conflicts += apply(&our_hunks, &their_hunks, &mut out);
     out.extend_from_slice(&base[base.len() - suffix..]);
 
     (out.concat(), conflicts)
@@ -121,6 +121,20 @@ fn diff(base: &[String], side: &[String]) -> Vec<Hunk> {
             theirs: std::mem::take(added),
         });
     };
+    // * A run of kept lines is its own hunk, emitted where the run sits: the
+    // * caller walks the base with a cursor over both hunk lists, so a keep
+    // * belongs between the edits that flank it — folding every kept line into
+    // * one hunk at the front duplicates a line an edit also replaced and
+    // * turns a clean merge into a conflict.
+    let flush_keep = |hunks: &mut Vec<Hunk>, kept: &mut Vec<String>| {
+        if !kept.is_empty() {
+            hunks.push(Hunk {
+                op: Op::Keep,
+                base: std::mem::take(kept),
+                theirs: Vec::new(),
+            });
+        }
+    };
     while i < n && j < m {
         if base[i] == side[j] {
             flush(&mut hunks, &mut removed, &mut added);
@@ -128,116 +142,185 @@ fn diff(base: &[String], side: &[String]) -> Vec<Hunk> {
             i += 1;
             j += 1;
         } else if table[(i + 1) * (m + 1) + j] >= table[i * (m + 1) + j + 1] {
+            flush_keep(&mut hunks, &mut kept);
             removed.push(base[i].clone());
             i += 1;
         } else {
+            flush_keep(&mut hunks, &mut kept);
             added.push(side[j].clone());
             j += 1;
         }
     }
     while i < n {
+        flush_keep(&mut hunks, &mut kept);
         removed.push(base[i].clone());
         i += 1;
     }
     while j < m {
+        flush_keep(&mut hunks, &mut kept);
         added.push(side[j].clone());
         j += 1;
     }
     flush(&mut hunks, &mut removed, &mut added);
-    if !kept.is_empty() {
-        hunks.insert(
-            0,
-            Hunk {
-                op: Op::Keep,
-                base: kept,
-                theirs: Vec::new(),
-            },
-        );
-    }
+    flush_keep(&mut hunks, &mut kept);
     hunks
 }
 
-/// Applies both sides' hunks to `base_mid`, appending to `out`. Returns the
-/// number of conflict blocks written.
-fn apply(base: &[String], ours: &[Hunk], theirs: &[Hunk], out: &mut Vec<String>) -> usize {
-    // * Both hunk lists walk the same base, so a cursor over each is enough.
-    let mut base_at = 0;
-    let mut oi = 0;
-    let mut ti = 0;
-    let mut conflicts = 0;
-    while base_at < base.len() || oi < ours.len() || ti < theirs.len() {
-        let o = ours.get(oi);
-        let t = theirs.get(ti);
-        // * A `Keep` on either side is the same lines; take it and move on.
-        let o_keep = o.is_some_and(|h| h.op == Op::Keep);
-        let t_keep = t.is_some_and(|h| h.op == Op::Keep);
-        if o_keep || t_keep {
-            let len = o.filter(|h| h.op == Op::Keep).map_or(
-                t.filter(|h| h.op == Op::Keep).map_or(0, |h| h.base.len()),
-                |h| h.base.len(),
-            );
-            out.extend_from_slice(&base[base_at..base_at + len]);
-            base_at += len;
-            if o_keep {
-                oi += 1;
+/// One side's place in its hunk list: the hunk under the cursor and how many
+/// of its base lines are already spent.
+struct Cursor {
+    ix: usize,
+    used: usize,
+}
+
+impl Cursor {
+    fn hunk<'a>(&self, side: &'a [Hunk]) -> Option<&'a Hunk> {
+        side.get(self.ix)
+    }
+
+    /// Base lines the hunk under the cursor still covers.
+    fn left(&self, side: &[Hunk]) -> usize {
+        side.get(self.ix).map_or(0, |h| h.base.len() - self.used)
+    }
+
+    /// Spends `spent` base lines of this side's coverage: the first hunk may
+    /// be spent in part (a keep is the only hunk that ever is), the rest
+    /// whole. Lines already spent are never written again — the caller has
+    /// either written them or replaced them.
+    fn spend(&mut self, side: &[Hunk], mut spent: usize) {
+        while spent > 0 {
+            let Some(h) = side.get(self.ix) else { break };
+            let left = h.base.len() - self.used;
+            if left <= spent {
+                spent -= left;
+                self.ix += 1;
+                self.used = 0;
+            } else {
+                self.used += spent;
+                spent = 0;
             }
-            if t_keep {
-                ti += 1;
-            }
-            continue;
         }
-        if o.is_none() && t.is_none() {
+    }
+}
+
+/// Applies both sides' hunks, appending to `out`. Returns the number of
+/// conflict blocks written.
+///
+/// The two lists partition the same base but their boundaries do not have to
+/// line up — what one side keeps whole the other may split with an edit — so
+/// each side walks its own list by the base lines it still covers. Every line
+/// is written from the hunk that owns it, never re-read from the base, so a
+/// cursor that runs ahead of the other cannot copy the wrong lines.
+fn apply(ours: &[Hunk], theirs: &[Hunk], out: &mut Vec<String>) -> usize {
+    let mut conflicts = 0;
+    let mut o = Cursor { ix: 0, used: 0 };
+    let mut t = Cursor { ix: 0, used: 0 };
+    loop {
+        let oh = o.hunk(ours);
+        let th = t.hunk(theirs);
+        if oh.is_none() && th.is_none() {
             break;
         }
-        // * An insertion at this point in the base (no base lines spent).
-        match (o, t) {
-            (Some(o), Some(t)) if o.op == Op::Insert && t.op == Op::Insert => {
-                if o.theirs == t.theirs {
-                    out.extend(o.theirs.iter().cloned());
+        // * An insertion covers no base line, so it goes where it sits. Two
+        //   insertions at the same point are one answer when they match and
+        //   a conflict when they do not — there is no base line to say
+        //   which came first.
+        if oh.is_some_and(|h| h.op == Op::Insert) && th.is_some_and(|h| h.op == Op::Insert) {
+            if oh.unwrap().theirs == th.unwrap().theirs {
+                out.extend(oh.unwrap().theirs.iter().cloned());
+            } else {
+                conflicts += 1;
+                out.push("<<<<<<< ours\n".into());
+                out.extend(oh.unwrap().theirs.iter().cloned());
+                out.push("=======\n".into());
+                out.extend(th.unwrap().theirs.iter().cloned());
+                out.push(">>>>>>> theirs\n".into());
+            }
+            o.ix += 1;
+            o.used = 0;
+            t.ix += 1;
+            t.used = 0;
+            continue;
+        }
+        if oh.is_some_and(|h| h.op == Op::Insert) {
+            out.extend(oh.unwrap().theirs.iter().cloned());
+            o.ix += 1;
+            o.used = 0;
+            continue;
+        }
+        if th.is_some_and(|h| h.op == Op::Insert) {
+            out.extend(th.unwrap().theirs.iter().cloned());
+            t.ix += 1;
+            t.used = 0;
+            continue;
+        }
+        let o_left = o.left(ours);
+        let t_left = t.left(theirs);
+        let o_keep = oh.is_some_and(|h| h.op == Op::Keep);
+        let t_keep = th.is_some_and(|h| h.op == Op::Keep);
+
+        if o_keep && t_keep {
+            // * Both keep the same run: step by the shorter side so the
+            //   longer keep carries on against whatever follows it.
+            let step = o_left.min(t_left);
+            let run = &oh.unwrap().base[o.used..o.used + step];
+            out.extend(run.iter().cloned());
+            o.spend(ours, step);
+            t.spend(theirs, step);
+            continue;
+        }
+        if o_keep && !t_keep && th.is_some() {
+            // * One side keeps where the other edits: the edit wins, and the
+            //   kept lines inside the edit's span are gone with it.
+            let edit = th.unwrap();
+            out.extend(edit.theirs.iter().cloned());
+            t.ix += 1;
+            t.used = 0;
+            o.spend(ours, edit.base.len());
+            continue;
+        }
+        if !o_keep && t_keep && oh.is_some() {
+            let edit = oh.unwrap();
+            out.extend(edit.theirs.iter().cloned());
+            o.ix += 1;
+            o.used = 0;
+            t.spend(theirs, edit.base.len());
+            continue;
+        }
+
+        match (oh, th) {
+            // * Both sides changed base lines here.
+            (Some(ho), Some(ht)) => {
+                if ho.theirs == ht.theirs {
+                    out.extend(ho.theirs.iter().cloned());
                 } else {
                     conflicts += 1;
                     out.push("<<<<<<< ours\n".into());
-                    out.extend(o.theirs.iter().cloned());
+                    out.extend(ho.theirs.iter().cloned());
                     out.push("=======\n".into());
-                    out.extend(t.theirs.iter().cloned());
+                    out.extend(ht.theirs.iter().cloned());
                     out.push(">>>>>>> theirs\n".into());
                 }
-                oi += 1;
-                ti += 1;
+                let span = o_left.max(t_left);
+                o.spend(ours, span);
+                t.spend(theirs, span);
             }
-            (Some(o), _) if o.op == Op::Insert => {
-                out.extend(o.theirs.iter().cloned());
-                oi += 1;
-            }
-            (_, Some(t)) if t.op == Op::Insert => {
-                out.extend(t.theirs.iter().cloned());
-                ti += 1;
-            }
-            // * Both sides changed the same base lines.
-            (Some(o), Some(t)) => {
-                if o.theirs == t.theirs {
-                    out.extend(o.theirs.iter().cloned());
+            // * One side still has hunks; the other is spent.
+            (Some(ho), None) => {
+                if ho.op == Op::Keep {
+                    out.extend(ho.base[o.used..].iter().cloned());
                 } else {
-                    conflicts += 1;
-                    out.push("<<<<<<< ours\n".into());
-                    out.extend(o.theirs.iter().cloned());
-                    out.push("=======\n".into());
-                    out.extend(t.theirs.iter().cloned());
-                    out.push(">>>>>>> theirs\n".into());
+                    out.extend(ho.theirs.iter().cloned());
                 }
-                base_at += o.base.len().max(t.base.len());
-                oi += 1;
-                ti += 1;
+                o.spend(ours, o_left);
             }
-            (Some(o), None) => {
-                out.extend(o.theirs.iter().cloned());
-                base_at += o.base.len();
-                oi += 1;
-            }
-            (None, Some(t)) => {
-                out.extend(t.theirs.iter().cloned());
-                base_at += t.base.len();
-                ti += 1;
+            (None, Some(ht)) => {
+                if ht.op == Op::Keep {
+                    out.extend(ht.base[t.used..].iter().cloned());
+                } else {
+                    out.extend(ht.theirs.iter().cloned());
+                }
+                t.spend(theirs, t_left);
             }
             (None, None) => break,
         }
@@ -297,5 +380,49 @@ mod tests {
         assert_eq!(conflicts, 1, "two unrelated bodies have to be asked about");
         assert!(out.contains("first"));
         assert!(out.contains("second"));
+    }
+
+    /// Lines both sides keep stay where they are: a fold of every kept line
+    /// into one hunk at the front duplicates a line an edit also replaced.
+    #[test]
+    fn kept_lines_stay_between_the_edits_that_flank_them() {
+        // * ours replaces the middle line only; theirs replaces the last.
+        let base = "a\nb\nc\n";
+        let ours = "a\nB\nc\n";
+        let theirs = "a\nb\nC\n";
+        let (out, conflicts) = merge(base, ours, theirs);
+        assert_eq!(conflicts, 0);
+        assert_eq!(out, "a\nB\nC\n");
+    }
+
+    /// The audit's own case: three sides over one shared middle section.
+    #[test]
+    fn a_shared_middle_section_merges_from_all_three_sides() {
+        let base = "a\nB\nc\ne\n";
+        let ours = "a\nB\nc\ny\n";
+        let theirs = "Z\nB\nc\ne\n";
+        let (out, conflicts) = merge(base, ours, theirs);
+        assert_eq!(conflicts, 0);
+        assert_eq!(out, "Z\nB\nc\ny\n");
+    }
+
+    /// With only one side changed, the merge is that side's text exactly,
+    /// whichever side carries the edit — the other side's keeps must not
+    /// reorder or duplicate a line the edit already replaced.
+    #[test]
+    fn a_one_sided_merge_is_that_sides_text() {
+        let cases = [
+            ("a\nb\nc\nd\ne\n", "a\nB\nc\nd\nE\n"),
+            ("a\nb\nc\n", "x\nb\nc\ny\n"),
+            ("one\ntwo\n", "one\ntwo\nthree\nfour\n"),
+            ("head\n\nmid\n\ntail\n", "head\n\nMID\n\ntail\n"),
+            ("a\nB\nc\ne\n", "Z\nB\nc\ny\n"),
+        ];
+        for (base, edited) in cases {
+            let (out, conflicts) = merge(base, base, edited);
+            assert_eq!((out.as_str(), conflicts), (edited, 0), "theirs: {base:?}");
+            let (out, conflicts) = merge(base, edited, base);
+            assert_eq!((out.as_str(), conflicts), (edited, 0), "ours: {base:?}");
+        }
     }
 }
