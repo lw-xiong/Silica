@@ -311,6 +311,21 @@ fn a_link_ends_at_a_link_inside_it() {
 
     // * Nothing to split: the ordinary link is untouched.
     assert_eq!(html("[plain](https://e.com)").matches("</a>").count(), 1);
+    // * The split is at the anchor wherever it appears, so a wikilink worn
+    //   under emphasis still ends the link instead of nesting an `<a>`.
+    let deep = html("[md **[[Links]]** link](https://e.com)");
+    assert_eq!(deep.matches("<a ").count(), 2, "{deep}");
+    assert!(
+        deep.contains(r#">md </a><strong><a data-href="Links""#),
+        "{deep}"
+    );
+    assert!(deep.ends_with("Links</a></strong> link</p>\n"), "{deep}");
+    let deep_tag = html("[md *#tag* link](https://e.com)");
+    assert_eq!(deep_tag.matches("<a ").count(), 2, "{deep_tag}");
+    assert!(
+        deep_tag.contains(r##">md </a><em><a href="#tag""##),
+        "{deep_tag}"
+    );
     // ! The split is Obsidian's rule, so CommonMark output is left as it was and
     // ! still nests. Wikilinks do not occur in the CommonMark suite.
     assert_eq!(

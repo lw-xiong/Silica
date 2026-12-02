@@ -147,6 +147,26 @@ pub fn renders_as_anchor(inline: &Inline<'_>) -> bool {
     }
 }
 
+/// Whether this inline is an anchor of its own, or holds one inside its
+/// formatting: the split point is where the anchor *appears*, not where a
+/// formatting wrapper starts.
+///
+/// `[md **[[Links]]** link](url)` splits at the `Strong`, because the anchor
+/// is inside it: the link closes before the bold rather than rendering an
+/// `<a>` inside an `<a>`. An image's alt is text, so its children are alt
+/// text and are not walked.
+fn holds_anchor(inline: &Inline<'_>) -> bool {
+    if renders_as_anchor(inline) {
+        return true;
+    }
+    let children: &[Inline<'_>] = match &inline.kind {
+        InlineKind::Emphasis(c) | InlineKind::Strong(c) | InlineKind::Strikethrough(c) => c,
+        InlineKind::Highlight { children: c, .. } => c,
+        _ => return false,
+    };
+    children.iter().any(holds_anchor)
+}
+
 /// Whether `dest` starts with a URL scheme such as `https:` or `mailto:`.
 pub fn has_scheme(dest: &str) -> bool {
     let b = dest.as_bytes();
@@ -713,7 +733,7 @@ impl<'r, 'a> Renderer<'r, 'a> {
     /// Obsidian 1.14.4 (tools/probe-gen, 2026-10-29).
     fn anchor_body(&mut self, children: &'r [Inline<'a>]) {
         let split = if self.obsidian() {
-            children.iter().position(renders_as_anchor)
+            children.iter().position(holds_anchor)
         } else {
             None
         };
