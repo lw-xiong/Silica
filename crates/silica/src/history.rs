@@ -39,7 +39,8 @@ pub struct Version {
 impl Version {
     /// `2026-11-05 14:22` in local time, for the picker's rows.
     pub fn label(&self) -> String {
-        fmt_millis(self.at)
+        // `at` is nanoseconds; `fmt_millis` reads milliseconds.
+        fmt_millis(self.at / 1_000_000)
     }
 }
 
@@ -206,6 +207,22 @@ mod tests {
         let dir = tempdir::TempDir::new("silica-versions").unwrap();
         let history = History::new(dir.path(), ".obsidian");
         (dir, history)
+    }
+
+    #[test]
+    fn a_versions_label_is_a_real_date() {
+        let (_dir, history) = temp_store();
+        history.record("A.md", "x\n");
+        let versions = history.list("A.md");
+        let label = versions[0].label();
+        // 2026-11-05 14:22 is the shape the picker promises; a nanosecond
+        // stamp fed to the millisecond formatter lands in the year 57041.
+        assert!(
+            label.starts_with("20")
+                && label.len() == "2026-11-05 14:22".len()
+                && label.as_bytes()[4] == b'-',
+            "{label}"
+        );
     }
 
     #[test]
