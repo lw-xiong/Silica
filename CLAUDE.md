@@ -63,6 +63,7 @@ cargo run --release -p silica-bench -- index <vault>    # time scan/read/index/r
 cargo fmt --all && cargo clippy --workspace --all-targets
 
 cd site && npm install && npm run build   # silica.cc -> site/dist/silica (exits 1 on a dead link)
+cd crates/silica-plugins && npm install && npm run build   # re-emit src/shim.js from src/shim.ts
 cd site && npm run serve                  # the same, served on http://localhost:4321/
 ```
 
