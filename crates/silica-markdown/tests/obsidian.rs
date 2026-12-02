@@ -44,7 +44,7 @@ fn wikilinks_and_embeds() {
     assert_eq!(&src[28..44], "![[pic.png|200]]");
     assert_eq!(
         html(src),
-        "<p>See <a data-tooltip-position=\"top\" aria-label=\"Note#Head\" data-href=\"Note#Head\" href=\"Note#Head\" class=\"internal-link\" target=\"_blank\" rel=\"noopener nofollow\">alias</a> and <span alt=\"pic.png\" src=\"pic.png\" class=\"internal-embed\"></span>.</p>\n"
+        "<p>See <a data-tooltip-position=\"top\" aria-label=\"Note#Head\" data-href=\"Note#Head\" href=\"Note#Head\" class=\"internal-link\" target=\"_blank\" rel=\"noopener nofollow\">alias</a> and <span width=\"200\" alt=\"pic.png\" src=\"pic.png\" class=\"internal-embed\"></span>.</p>\n"
     );
 }
 
@@ -918,4 +918,29 @@ fn obsidian_options_never_panic() {
             }
         }
     }
+}
+
+/// An embed's size hint becomes attributes on the span, in the order the
+/// corpus fixture records: `height`, `width`, `alt`, `src`.
+#[test]
+fn embed_size_hints_write_width_and_height() {
+    let out = html("![[img-1.png|200x100]]");
+    assert!(
+        out.contains(r#"<span height="100" width="200" alt="img-1.png" src="img-1.png""#),
+        "{out}"
+    );
+    let out = html("![[img-1.png|alt text|200]]");
+    assert!(
+        out.contains(r#"<span width="200" alt="alt text" src="img-1.png""#),
+        "{out}"
+    );
+    // * The markdown image form reads the same hint.
+    let out = html("![x|100](a.png)");
+    assert!(
+        out.contains(r#"<span width="100" alt="x" src="a.png""#),
+        "{out}"
+    );
+    // * No hint: no size attributes.
+    let out = html("![[img-1.png]]");
+    assert!(!out.contains("width="), "{out}");
 }

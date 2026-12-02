@@ -548,10 +548,21 @@ impl<'r, 'a> Renderer<'r, 'a> {
                 // * Only an inline `![alt](src)` without a scheme is a vault embed;
                 // * reference-style images render as `<img>` whatever the path.
                 if self.obsidian() && *kind == LinkKind::Inline && !has_scheme(destination) {
-                    let alt = self.raw(children);
-                    let alt = alt.split('|').next().unwrap_or("").trim_end();
-                    self.out.push_str("<span alt=\"");
-                    escape_html(alt, &mut self.out);
+                    let raw = self.raw(children);
+                    let (width, height, alt) = embed_size_parts(raw);
+                    self.out.push_str("<span");
+                    if let Some(h) = height {
+                        self.out.push_str(" height=\"");
+                        self.out.push_str(&h.to_string());
+                        self.out.push('"');
+                    }
+                    if let Some(w) = width {
+                        self.out.push_str(" width=\"");
+                        self.out.push_str(&w.to_string());
+                        self.out.push('"');
+                    }
+                    self.out.push_str(" alt=\"");
+                    escape_html(alt.unwrap_or(""), &mut self.out);
                     self.out.push_str("\" src=\"");
                     escape_html(&percent_decode(destination), &mut self.out);
                     self.out.push_str("\" class=\"internal-embed\"></span>");
@@ -577,16 +588,27 @@ impl<'r, 'a> Renderer<'r, 'a> {
                 let link = crate::parse_linktext(body);
                 let target = crate::link_target(body);
                 if *embed {
-                    // * The alt is the first alias part that is not a size hint
-                    // * (`200`, `200x100`), else the display text.
-                    let alt = match link
-                        .alias
-                        .and_then(|a| a.split('|').map(str::trim).find(|p| !is_size_hint(p)))
-                    {
+                    // * The alt is the first alias part that is not a size
+                    // * hint (`200`, `200x100`), else the display text; the
+                    // * sizes themselves become attributes, the way
+                    //   * Obsidian writes them.
+                    let (width, height, alt) = embed_size_parts(link.alias.unwrap_or(""));
+                    let alt = match alt {
                         Some(a) => Cow::Borrowed(a),
                         None => Cow::Owned(wikilink_display(&link)),
                     };
-                    self.out.push_str("<span alt=\"");
+                    self.out.push_str("<span");
+                    if let Some(h) = height {
+                        self.out.push_str(" height=\"");
+                        self.out.push_str(&h.to_string());
+                        self.out.push('"');
+                    }
+                    if let Some(w) = width {
+                        self.out.push_str(" width=\"");
+                        self.out.push_str(&w.to_string());
+                        self.out.push('"');
+                    }
+                    self.out.push_str(" alt=\"");
                     escape_html(&alt, &mut self.out);
                     self.out.push_str("\" src=\"");
                     escape_html(target, &mut self.out);
@@ -827,12 +849,35 @@ impl<'r, 'a> Renderer<'r, 'a> {
     }
 }
 
-/// `200` or `200x100`: an embed size hint rather than alt text.
+/// Whether `s` is `200` or `200x100`: an embed size hint rather than alt text.
 fn is_size_hint(s: &str) -> bool {
     !s.is_empty()
         && s.split('x').count() <= 2
         && s.split('x')
             .all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))
+}
+
+/// The width, height and alt text an embed's alias parts name: `alt|200x100`
+/// is alt text with width 200 and height 100. Obsidian writes the two sizes
+/// as attributes on the span it renders (observed in the corpus fixture,
+/// `tests/corpus/expected/edge/Probe Embeds.html`).
+fn embed_size_parts(alias: &str) -> (Option<u64>, Option<u64>, Option<&str>) {
+    let mut width = None;
+    let mut height = None;
+    let mut alt = None;
+    for part in alias.split('|').map(str::trim) {
+        if is_size_hint(part) {
+            let (w, h) = match part.split_once('x') {
+                Some((w, h)) => (w.parse().ok(), h.parse().ok()),
+                None => (part.parse().ok(), None),
+            };
+            width = width.or(w);
+            height = height.or(h);
+        } else if alt.is_none() && !part.is_empty() {
+            alt = Some(part);
+        }
+    }
+    (width, height, alt)
 }
 
 /// Display text of a wikilink without an alias: `Note`, `Note > Heading`, `Note > ^id`.
