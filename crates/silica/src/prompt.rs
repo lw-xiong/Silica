@@ -76,6 +76,18 @@ impl Focusable for Prompt {
     }
 }
 
+/// What Enter submits. The candidates are a filter of the field's text, so
+/// an empty field has filtered none of them out: its first candidate is not
+/// a choice, and submitting it would let a stray Enter act on the move or
+/// delete prompt's first row. An empty field submits itself and the caller
+/// refuses it.
+fn submitted_value(query: &str, picked: Option<&str>) -> String {
+    if query.trim().is_empty() {
+        return query.to_string();
+    }
+    picked.unwrap_or(query).to_string()
+}
+
 impl Prompt {
     pub fn new(cx: &mut Context<Self>) -> Prompt {
         let input = cx.new(|cx| TextInput::new("", cx));
@@ -177,13 +189,14 @@ impl Prompt {
     }
 
     fn submit(&mut self, cx: &mut Context<Self>) {
-        let value = match self.filtered.get(self.selected) {
+        let query = self.input.read(cx).text().to_string();
+        let picked = match self.filtered.get(self.selected) {
             Some((ix, _)) if !self.spec.suggestions.is_empty() => {
-                self.spec.suggestions[*ix].clone()
+                Some(self.spec.suggestions[*ix].as_str())
             }
-            _ => self.input.read(cx).text().to_string(),
+            _ => None,
         };
-        cx.emit(PromptEvent::Submit(value));
+        cx.emit(PromptEvent::Submit(submitted_value(&query, picked)));
     }
 
     fn confirm(&mut self, _: &Confirm, _: &mut Window, cx: &mut Context<Self>) {
@@ -351,5 +364,26 @@ impl Render for Prompt {
                             .on_click(cx.listener(|this, _, _, cx| this.submit(cx))),
                     ),
             )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An empty field submits itself: the first candidate is not a choice,
+    /// and on the move or delete prompts a stray Enter must not act on it.
+    #[test]
+    fn an_empty_field_submits_what_was_typed() {
+        assert_eq!(submitted_value("", Some("/")), "");
+        assert_eq!(submitted_value("   ", Some("Notes")), "   ");
+    }
+
+    /// A non-empty field submits the candidate it filtered down to, and
+    /// falls back to its own text when the filter left none.
+    #[test]
+    fn a_typed_field_submits_the_candidate_it_filtered_to() {
+        assert_eq!(submitted_value("Not", Some("Notes")), "Notes");
+        assert_eq!(submitted_value("anything", None), "anything");
     }
 }
