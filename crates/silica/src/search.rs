@@ -35,7 +35,7 @@ use silica_search::{
     SearchFile, TaskLine,
 };
 use silica_vault::FileChange;
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::ops::Range;
 use std::sync::Arc;
 
@@ -146,6 +146,49 @@ const ACTIVE_ALPHA: f32 = 0.1;
 /// longer preview is cut with a trailing ellipsis.
 const PREVIEW_MAX: usize = 200;
 
+/// Results of one query, keyed by its text and `matchingCase`. A repeated
+/// identical query — a reader clearing the field and retyping it, or
+/// re-submitting after a settings toggle — answers instantly instead of
+/// scanning the whole vault again. The sort order is applied on read, so it
+/// is not part of the key. The cache is dropped when the vault changes
+/// (`rerun`) or a new state arrives (`set_state`), because a memoized list
+/// is only valid for the vault it was computed over.
+#[derive(Default)]
+pub struct SearchCache {
+    entries: HashMap<(String, bool), Vec<FileResult>>,
+    /// Insertion order, oldest first: what to drop when the cache is full.
+    order: VecDeque<(String, bool)>,
+}
+
+/// How many queries a search pane remembers. A session replays the same
+/// handful; past that the match is rescanning the vault anyway.
+const SEARCH_CACHE_KEEP: usize = 16;
+
+impl SearchCache {
+    fn get(&mut self, query: &str, matching_case: bool) -> Option<Vec<FileResult>> {
+        self.entries
+            .get(&(query.to_string(), matching_case))
+            .cloned()
+    }
+
+    fn insert(&mut self, query: &str, matching_case: bool, results: Vec<FileResult>) {
+        let key = (query.to_string(), matching_case);
+        if self.entries.insert(key.clone(), results).is_none() {
+            self.order.push_back(key);
+            while self.order.len() > SEARCH_CACHE_KEEP {
+                if let Some(old) = self.order.pop_front() {
+                    self.entries.remove(&old);
+                }
+            }
+        }
+    }
+
+    fn clear(&mut self) {
+        self.entries.clear();
+        self.order.clear();
+    }
+}
+
 pub struct SearchPane {
     input: Entity<TextInput>,
     replace_input: Entity<TextInput>,
@@ -167,6 +210,8 @@ pub struct SearchPane {
     /// A non-empty query has run this session: an emptied one then reads
     /// "0 results" rather than nothing, as Obsidian's count does.
     has_run: bool,
+    /// Results of one query, keyed by its text and `matchingCase`.
+    cache: SearchCache,
     /// Files whose fold differs from `collapse_all`. Keyed by path so a
     /// re-run over a changed vault leaves the user's folds alone.
     toggled: HashSet<String>,
@@ -309,6 +354,7 @@ impl SearchPane {
             sort: SortOrder::default(),
             settings_open: false,
             has_run: false,
+            cache: SearchCache::default(),
             toggled: HashSet::new(),
             expanded: HashMap::new(),
             rows: Vec::new(),
@@ -326,6 +372,9 @@ impl SearchPane {
 
     pub fn set_state(&mut self, state: Arc<VaultState>, cx: &mut Context<Self>) {
         self.state = Some(state);
+        // * A new vault invalidates every memoized list: the same query is
+        //   a different search over different files.
+        self.cache.clear();
         self.run(cx);
     }
 
@@ -345,6 +394,9 @@ impl SearchPane {
 
     /// Runs the current query again, after the vault changed.
     pub fn rerun(&mut self, cx: &mut Context<Self>) {
+        // * The vault changed, so every memoized list describes a vault that
+        //   no longer exists: run fresh rather than serve a stale hit.
+        self.cache.clear();
         self.run(cx);
     }
 
@@ -569,6 +621,18 @@ impl SearchPane {
             return;
         }
         self.has_run = true;
+        // * The same query again answers from the cache: a reader retyping
+        //   what they just cleared, or toggling a setting off and on, is
+        //   the repeat, and re-scanning the vault for it is seconds on a
+        //   large vault. The vault changed -> `rerun` emptied the cache.
+        if let Some(hits) = self.cache.get(&query, self.matching_case) {
+            let mut results = hits;
+            sort_results(&mut results, self.sort);
+            self.results = results;
+            self.replace_rows();
+            cx.notify();
+            return;
+        }
         let tree = parse(&query);
         let tree = if self.matching_case {
             Query::CaseSensitive(Box::new(tree))
@@ -597,6 +661,7 @@ impl SearchPane {
         }
         self.error = None;
         let order = self.sort;
+        let cache_key = (query, self.matching_case);
         cx.spawn(async move |this, cx| {
             let results = cx
                 .background_executor()
@@ -610,6 +675,8 @@ impl SearchPane {
                 if pane.generation != generation {
                     return;
                 }
+                pane.cache
+                    .insert(&cache_key.0, cache_key.1, results.clone());
                 pane.results = results;
                 pane.replace_rows();
                 cx.notify();
@@ -2286,6 +2353,45 @@ fn unescape_html(s: &str) -> String {
 #[allow(clippy::single_range_in_vec_init)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_repeated_query_answers_from_the_cache() {
+        let mut cache = SearchCache::default();
+        assert!(cache.get("note", false).is_none());
+        cache.insert("note", false, vec![result("A.md")]);
+        let hit = cache.get("note", false);
+        assert_eq!(hit.as_ref().map(|r| r.len()), Some(1));
+        assert_eq!(
+            hit.as_ref()
+                .and_then(|r| r.first())
+                .map(|f| f.path.as_str()),
+            Some("A.md")
+        );
+        // * `matchingCase` is part of the key: the same text under the other
+        //   case rule is a different search, never a hit.
+        assert!(cache.get("note", true).is_none());
+    }
+
+    #[test]
+    fn the_cache_keeps_newest_queries_and_forgets_older_ones() {
+        let mut cache = SearchCache::default();
+        for i in 0..SEARCH_CACHE_KEEP + 4 {
+            cache.insert(&format!("q{i}"), false, vec![result("A.md")]);
+        }
+        assert!(cache.get("q0", false).is_none(), "oldest should be evicted");
+        let newest = format!("q{}", SEARCH_CACHE_KEEP + 3);
+        assert!(cache.get(&newest, false).is_some());
+        let edge = format!("q{}", SEARCH_CACHE_KEEP - 1);
+        assert!(cache.get(&edge, false).is_some());
+    }
+
+    #[test]
+    fn clearing_the_cache_serves_nothing() {
+        let mut cache = SearchCache::default();
+        cache.insert("note", false, vec![result("A.md")]);
+        cache.clear();
+        assert!(cache.get("note", false).is_none());
+    }
 
     fn result(path: &str) -> FileResult {
         let name = path
