@@ -5,10 +5,11 @@
 //! runtime is capped and every load and every call runs under a deadline, so a
 //! plugin that loops cannot take the app with it.
 //!
-//! The `obsidian` module a plugin sees is `shim.js`. Anything that touches the
-//! file system or the parse index comes back through the `__silica_raw_*`
-//! globals installed here — reads answered from `silica-cache`, writes going
-//! through the same path checks the app uses.
+//! The `obsidian` module a plugin sees is `shim.js`, emitted from `shim.ts`
+//! by this crate's `npm run build` — edit the TypeScript, not the .js.
+//! Anything that touches the file system or the parse index comes back
+//! through the `__silica_raw_*` globals installed here — reads answered from
+//! `silica-cache`, writes going through the same path checks the app uses.
 
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};

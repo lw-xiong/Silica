@@ -1,0 +1,14 @@
+{
+  "name": "silica-plugin-shim",
+  "private": true,
+  "version": "0.1.0",
+  "description": "TypeScript source of the QuickJS shim embedded in the Rust binary; shim.js is the emitted artifact the binary includes.",
+  "scripts": {
+    "build": "tsc -p .",
+    "watch": "tsc -p . --watch",
+    "typecheck": "tsc -p . --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}

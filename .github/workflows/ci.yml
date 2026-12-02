@@ -83,3 +83,33 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: taiki-e/install-action@cargo-audit
       - run: cargo audit
+
+  site:
+    name: site and plugin shim (typescript)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            site/package-lock.json
+            crates/silica-plugins/package-lock.json
+
+      # The site's client scripts are TypeScript sources, and the QuickJS
+      # shim the app embeds is authored in TypeScript. Both must type-check;
+      # the site must build with its link check green; and the committed
+      # shim.js must be exactly what tsc emits from shim.ts, or the binary
+      # is one bad hand-edit away from a runtime throw.
+      - name: Build the site
+        run: npm ci && npm run build
+        working-directory: site
+
+      - name: Check the embedded shim is up to date
+        run: |
+          npm ci
+          npx tsc -p .
+          git diff --exit-code src/shim.js
+        working-directory: crates/silica-plugins

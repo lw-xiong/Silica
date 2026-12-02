@@ -5,11 +5,15 @@
   "description": "The static site behind silica.cc.",
   "type": "module",
   "scripts": {
-    "build": "node build.mjs silica",
-    "serve": "node build.mjs silica --serve",
-    "watch": "node build.mjs silica --serve --watch"
+    "build": "tsc -p . && node build.mjs silica",
+    "serve": "tsc -p . && node build.mjs silica --serve",
+    "watch": "tsc -p . && node build.mjs silica --serve --watch",
+    "typecheck": "tsc -p . --noEmit"
   },
   "dependencies": {
     "marked": "^18.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
   }
 }

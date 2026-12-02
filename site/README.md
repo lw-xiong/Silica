@@ -6,10 +6,11 @@ from `/sites/silica` on 2026-10-20, when silica.cc replaced
 announced anywhere, and its DNS record is already gone.
 
 ```
-npm install     # one dependency: marked
-npm run build   # -> dist/silica
+npm install     # two dependencies: marked, typescript
+npm run build   # tsc, then -> dist/silica
 npm run serve   # build, then serve it on http://localhost:4321/
 npm run watch   # the same, rebuilding on every change
+npm run typecheck   # tsc alone, no build
 ```
 
 The build exits 1 if any internal link or in-page anchor does not resolve, so
@@ -27,6 +28,17 @@ deliberate exceptions:
 - `lib/highlight.mjs` highlights `silica` as a shell command, where the other
   copy knows `lapstack`.
 
+and one structural one:
+
+- the two client scripts are TypeScript sources. `shared/site.js` is
+  `shared/site.ts` and `sites/silica/assets/platform.js` is
+  `sites/silica/assets/platform.ts`; `tsc -p .` runs first in every script
+  and emits the `.js` beside the source, which the asset copy already picks
+  up. The emitted files are gitignored and regenerated on every build, so
+  the builder's copy step is unchanged and the upstream diff stays a
+  rename plus the types. `tsconfig.json` includes only `shared/**/*.ts` and
+  `sites/**/*.ts`, so the vendored `.mjs` builder itself is not compiled.
+
 The alternative, flattening `sites/silica/` to the repository root and
 editing `build.mjs` to match, would have bought a shorter path at the cost of
 a permanent diff against the upstream builder. Hence the slightly redundant
@@ -39,12 +51,13 @@ build.mjs              routes, assets, search index, sitemap, link check
 lib/markdown.mjs       front matter, marked renderer (anchors, callouts, TOC)
 lib/highlight.mjs      dependency-free highlighter (shell, rust, json, lua, toml)
 lib/template.mjs       the page shell: top bar, sidebar, on-this-page, pager, footer
-shared/                copied into /assets, site.css, site.js, Fira fonts
+shared/                copied into /assets, site.css, site.ts, Fira fonts
 sites/silica/site.json host, nav, sidebar order, footer, the CTA button
 sites/silica/content/  the pages; .md is rendered, .html is passed through
-sites/silica/assets/   logo.svg, favicon.svg, silica.css, platform.js and Inter, over shared/
+sites/silica/assets/   logo.svg, favicon.svg, silica.css, platform.ts and Inter, over shared/
 sites/silica/assets/img/app/  the README's recordings, copied by `just site-media`
 dist/silica/           the output to deploy (gitignored)
+tsconfig.json          compiles shared/ and sites/ .ts sources; the .mjs builder stays out
 ```
 
 A page at `content/docs/app/files.md` is served at `/docs/app/files/`. Front
@@ -114,7 +127,7 @@ nothing reflows when the bytes land. `figure.shot` in `silica.css` is what style
 
 ## The one script
 
-`assets/platform.js` (listed in `site.json`'s `scripts`) points the download buttons at the
+`assets/platform.ts` (emitted as `platform.js`, which `site.json`'s `scripts` lists) points the download buttons at the
 visitor's platform: it rewrites the `[data-dl-main]` button's href and label, and marks the
 matching `.dl-grid` card `[data-you]`. Every address in the markup is already a working direct
 download and Linux is what ships in the HTML, so with JavaScript off the pages stand as
