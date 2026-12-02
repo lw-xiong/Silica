@@ -299,6 +299,7 @@ mod tests {
         );
     }
 
+    #[test]
     fn snapshots_within_same_nanosecond_do_not_collide() {
         let (_dir, history) = temp_store();
         // Two saves back-to-back will land in the same nanosecond most of the

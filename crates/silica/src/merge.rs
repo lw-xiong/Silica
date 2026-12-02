@@ -269,23 +269,25 @@ fn apply(ours: &[Hunk], theirs: &[Hunk], out: &mut Vec<String>) -> usize {
             t.spend(theirs, step);
             continue;
         }
-        if o_keep && !t_keep && th.is_some() {
-            // * One side keeps where the other edits: the edit wins, and the
-            //   kept lines inside the edit's span are gone with it.
-            let edit = th.unwrap();
-            out.extend(edit.theirs.iter().cloned());
-            t.ix += 1;
-            t.used = 0;
-            o.spend(ours, edit.base.len());
-            continue;
+        if o_keep && !t_keep {
+            if let Some(edit) = th {
+                // * One side keeps where the other edits: the edit wins, and
+                //   the kept lines inside the edit's span are gone with it.
+                out.extend(edit.theirs.iter().cloned());
+                t.ix += 1;
+                t.used = 0;
+                o.spend(ours, edit.base.len());
+                continue;
+            }
         }
-        if !o_keep && t_keep && oh.is_some() {
-            let edit = oh.unwrap();
-            out.extend(edit.theirs.iter().cloned());
-            o.ix += 1;
-            o.used = 0;
-            t.spend(theirs, edit.base.len());
-            continue;
+        if !o_keep && t_keep {
+            if let Some(edit) = oh {
+                out.extend(edit.theirs.iter().cloned());
+                o.ix += 1;
+                o.used = 0;
+                t.spend(theirs, edit.base.len());
+                continue;
+            }
         }
 
         match (oh, th) {
