@@ -1,2 +1,6 @@
 node_modules/
 dist/
+
+# Emitted by tsc from the .ts sources; regenerated on every build.
+shared/*.js
+sites/*/assets/*.js

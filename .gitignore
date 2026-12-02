@@ -5,6 +5,7 @@
 .DS_Store
 /.vscode
 /.idea
+node_modules/
 /docs/silica/.obsidian/workspace.json
 /docs/silica-demo/.obsidian/workspace.json
 __pycache__/
