@@ -128,13 +128,21 @@ pub fn sort_by_relevance<T: Ranked>(results: &mut [T]) {
     });
 }
 
-/// Orders `results` in `order`. The name and time orders are stable, so
-/// rows that tie keep the order they had.
+/// Orders `results` in `order`. The name orders tie on the full path
+/// descending, so rows of one name come out folder-first.
 pub fn sort<T: Ranked>(results: &mut [T], order: ResultSort) {
+    // * Equal names tie on the full path descending, so a note in a folder
+    //   leads a root note of the same name — the order the probe observed,
+    //   and the one the search pane's own sort has always used.
+    let tie = |a: &T, b: &T| b.path().cmp(a.path());
     match order {
         ResultSort::Relevance => sort_by_relevance(results),
-        ResultSort::Alphabetical => results.sort_by(|a, b| natural_cmp(a.name(), b.name())),
-        ResultSort::AlphabeticalReverse => results.sort_by(|a, b| natural_cmp(b.name(), a.name())),
+        ResultSort::Alphabetical => {
+            results.sort_by(|a, b| natural_cmp(a.name(), b.name()).then_with(|| tie(a, b)))
+        }
+        ResultSort::AlphabeticalReverse => {
+            results.sort_by(|a, b| natural_cmp(b.name(), a.name()).then_with(|| tie(a, b)))
+        }
         ResultSort::ByModifiedTime => results.sort_by_key(|r| Reverse(r.mtime())),
         ResultSort::ByModifiedTimeReverse => results.sort_by_key(|r| r.mtime()),
         ResultSort::ByCreatedTime => results.sort_by_key(|r| Reverse(r.ctime())),
@@ -303,5 +311,54 @@ mod tests {
         assert_eq!(names(&results), vec!["new.md", "old.md"]);
         sort(&mut results, ResultSort::default());
         assert_eq!(names(&results), vec!["old.md", "new.md"]);
+    }
+
+    /// Equal names tie on the full path descending: the note in the folder
+    /// leads the root note of the same name, and the reverse order keeps
+    /// the same tie rather than flipping it.
+    #[test]
+    fn alphabetical_ties_fall_to_the_full_path_descending() {
+        let rows = [
+            "apple.md",
+            "a/apple.md",
+            "a/b/c/apple.md",
+            "m/n/apple.md",
+            "z/apple.md",
+        ];
+        let mut results: Vec<Row> = rows.iter().map(|p| row(p, &[7], &[])).collect();
+        results.sort_by(|a, b| a.path.cmp(b.path));
+        sort(&mut results, ResultSort::Alphabetical);
+        assert_eq!(
+            names(&results),
+            vec![
+                "z/apple.md",
+                "m/n/apple.md",
+                "apple.md",
+                "a/b/c/apple.md",
+                "a/apple.md",
+            ]
+        );
+        sort(&mut results, ResultSort::AlphabeticalReverse);
+        // * The tie is the same in the reverse order, the way the pane's own
+        //   sort does it: reversing the name order does not reverse the tie.
+        assert_eq!(
+            names(&results),
+            vec![
+                "z/apple.md",
+                "m/n/apple.md",
+                "apple.md",
+                "a/b/c/apple.md",
+                "a/apple.md",
+            ]
+        );
+        let mut mixed: Vec<Row> = ["notes/beta.md", "beta.md", "notes/alpha.md", "alpha.md"]
+            .iter()
+            .map(|p| row(p, &[7], &[]))
+            .collect();
+        sort(&mut mixed, ResultSort::AlphabeticalReverse);
+        assert_eq!(
+            names(&mixed),
+            vec!["notes/beta.md", "beta.md", "notes/alpha.md", "alpha.md"]
+        );
     }
 }
