@@ -280,3 +280,21 @@ fn the_files_obsidian_refused_are_refused_here() {
         assert_eq!(err.to_string(), message, "{file}");
     }
 }
+
+/// A statement holding both quote kinds round-trips. The writer's
+/// single-quote branch used to fire on any `"` and no backslash, so a value
+/// with an apostrophe came back single-quoted with the apostrophe raw —
+/// which is not valid YAML, so the file it wrote could not be read back.
+#[test]
+fn a_statement_with_both_quote_kinds_is_double_quoted() {
+    let yaml = "formulas:\n  k: \"# \\\"a\\\" 'b'\"\nviews:\n  - type: table\n    name: v\n";
+    let base = Base::from_yaml(yaml).unwrap_or_else(|e| panic!("{yaml} did not parse: {e}"));
+    let written = base.to_yaml();
+    assert!(
+        written.contains("k: \"# \\\"a\\\" 'b'\""),
+        "written: {written}"
+    );
+    let back =
+        Base::from_yaml(&written).unwrap_or_else(|e| panic!("{written} did not parse back: {e}"));
+    assert_eq!(back.to_yaml(), written);
+}

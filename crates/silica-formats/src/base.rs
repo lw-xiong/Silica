@@ -666,7 +666,10 @@ fn quote_key(s: &str) -> String {
     if is_plain(s) {
         return s.to_string();
     }
-    if s.contains('"') && !s.contains('\\') {
+    // * Single quotes only hold a scalar with no apostrophe of its own: a
+    //   bare `'` ends the scalar early. A value with both kinds takes the
+    //   double-quoted form, where both can be escaped.
+    if s.contains('"') && !s.contains('\'') {
         return format!("'{s}'");
     }
     let mut out = String::with_capacity(s.len() + 2);
