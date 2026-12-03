@@ -156,9 +156,12 @@ in this section, the parser does not match these yet:
   `<p>body<br></p>`. The parser drops the break with the id. Also left alone:
   the stray `<br>` is an artifact of Obsidian's own stripping.
 **Observed, not yet reproduced** . Asterisk and `=` runs of four or more,
-probed 2026-10-29 the same way. These are the whole of what keeps
-`edge/Probe Inlines.md` from passing, and they look like artifacts of
-Obsidian's own delimiter scanner rather than a rule:
+probed 2026-10-29 the same way, and swept systematically on 2026-12-03 over
+72 one-snippet notes (run lengths three to eight, equal and unequal, with and
+without a partner run, plus the `_` intraword cases; the raw data is
+`tools/obsidian-probe/results/2026-12-03-delimiter-runs.json`). These are the
+whole of what keeps `edge/Probe Inlines.md` from passing, and they look like
+artifacts of Obsidian's own delimiter scanner rather than a rule:
 
 | source | Obsidian |
 | --- | --- |
@@ -168,12 +171,29 @@ Obsidian's own delimiter scanner rather than a rule:
 | `*a **b* c**` | `<em>a **b</em> c**` |
 | `==== four` | all literal; but `==== four ==x===y==` gives `=<mark>= four ==x</mark>=y==` |
 
-A run of four leaves its first character literal and opens at the second, and
-`==` behaves the same way, so the two share whatever the mechanism is. A run of
-five instead resolves inside itself. The parser follows CommonMark's
-rule-of-three here, which nests where Obsidian splits. Pinning the real rule
-wants a systematic sweep of run lengths three to eight, with and without a
-partner run.
+The sweep pinned the mechanism, which the 2026-10-29 note could only guess at:
+
+- An opener run of n >= 3 splits positionally: (n-3) literal chars before the
+  delimiter pair, then the 2-char delimiter, then exactly one literal char that
+  lands INSIDE the element as its first content.
+- An `=` closer keeps the delimiter at the run's start, so the excess (n-2)
+  chars fall after the element; a `*` closer keeps the delimiter at the run's
+  end, so the excess falls inside, before the close.
+- An `=` opener does not check left-flanking (`==== four` opens a mark across
+  the space) but an `=` closer does check right-flanking (`==a ==` stays
+  literal), and `=` openers pair across run lengths (`====a=====`,
+  `==x===y==`).
+- A `*` run of n >= 5 is self-contained as an opener: it emits `<strong>`
+  plus (n-4) literal stars plus `</strong>` and consumes the whole run.
+- A closer pairs with the OLDEST open opener, not the nearest one:
+  `_a_b _a_`, `_a _b_` and `*a **b* c**` all pair across a later unmatched
+  opener, where the nearest-opener rule the parser follows now produces the
+  CommonMark nesting instead.
+- `_` never opens or closes intraword, and a line-leading `~~~~` is a code
+  fence.
+
+The parser follows CommonMark's rule-of-three and nearest-opener pairing here,
+which nests where Obsidian splits; the rules above are what a fix implements.
 
 **Observed, not yet reproduced** . Link nesting, probed 2026-10-29 the same
 way:

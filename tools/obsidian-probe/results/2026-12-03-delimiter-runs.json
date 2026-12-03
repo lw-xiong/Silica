@@ -1,0 +1,110 @@
+{
+  "probe": "delimiter runs of `*`, `=`, `~` and `_` against Obsidian 1.14.4",
+  "when": "2026-12-03",
+  "how": "72 one-snippet notes in a scratch vault, rendered by the corpus plugin through the real app over CDP (the `silica-corpus` autorun flow); `expected/probe/*.html` is Obsidian's own output. Obsidian AppImage 1.14.4, Chromium 155 remote debugging.",
+  "oracle": "Obsidian 1.14.4",
+  "cases": [
+    {
+      "area": "asterisk runs, equal runs 3-8 both sides",
+      "rows": [
+        ["***a***", "<strong><em>a</em></strong>"],
+        ["****a****", "*<strong>*a**</strong>"],
+        ["*****a*****", "<strong>*</strong>a<strong>*</strong>"],
+        ["******a******", "<strong>**</strong>a<strong>**</strong>"],
+        ["*******a*******", "<strong>***</strong>a<strong>***</strong>"],
+        ["********a********", "<strong>****</strong>a<strong>****</strong>"]
+      ]
+    },
+    {
+      "area": "asterisk runs, unequal runs",
+      "rows": [
+        ["***a*****", "<strong>*a***</strong>"],
+        ["****a*****", "*<strong>*a***</strong>"],
+        ["*****a***", "<strong>*</strong>a***"],
+        ["*****a****", "<strong>*</strong>a****"],
+        ["****a******", "*<strong>*a****</strong>"],
+        ["******a****", "<strong>**</strong>a****"],
+        ["*******a***", "<strong>***</strong>a***"]
+      ]
+    },
+    {
+      "area": "equals runs, equal runs 3-8 both sides",
+      "rows": [
+        ["===a===", "<mark data-highlight=\"\">=a</mark>="],
+        ["====a====", "=<mark data-highlight=\"\">=a</mark>=="],
+        ["=====a=====", "==<mark data-highlight=\"\">=a</mark>==="],
+        ["======a======", "===<mark data-highlight=\"\">=a</mark>===="],
+        ["=======a=======", "====<mark data-highlight=\"\">=a</mark>====="],
+        ["========a========", "=====<mark data-highlight=\"\">=a</mark>======"]
+      ]
+    },
+    {
+      "area": "equals runs, unequal runs",
+      "rows": [
+        ["===a=====", "<mark data-highlight=\"\">=a</mark>==="],
+        ["====a=====", "=<mark data-highlight=\"\">=a</mark>==="],
+        ["=====a===", "==<mark data-highlight=\"\">=a</mark>="],
+        ["=====a====", "==<mark data-highlight=\"\">=a</mark>=="],
+        ["======a====", "===<mark data-highlight=\"\">=a</mark>=="],
+        ["====a======", "=<mark data-highlight=\"\">=a</mark>===="],
+        ["=======a===", "====<mark data-highlight=\"\">=a</mark>="]
+      ]
+    },
+    {
+      "area": "equals flanking and pairing",
+      "rows": [
+        ["==== four", "==== four"],
+        ["==a ==", "==a =="],
+        ["====a ==", "====a =="],
+        ["==== a ==", "==== a =="],
+        ["==== four ==x==", "=<mark data-highlight=\"\">= four ==x</mark>"],
+        ["==x== ==y==", "<mark data-highlight=\"\">x</mark> <mark data-highlight=\"\">y</mark>"],
+        ["==x===y==", "<mark data-highlight=\"\">x</mark>=y=="],
+        ["==== four ==x===y==", "=<mark data-highlight=\"\">= four ==x</mark>=y=="],
+        ["== spaced ==", "== spaced =="],
+        ["==**a**==", "<mark data-highlight=\"\"><strong>a</strong></mark>"],
+        ["**==a==**", "<strong><mark data-highlight=\"\">a</mark></strong>"]
+      ]
+    },
+    {
+      "area": "underscore, the intraword rule and which opener a closer takes",
+      "rows": [
+        ["_a_b _a_", "<em>a_b _a</em>"],
+        ["_a_b _a_ _c_", "<em>a_b _a</em> <em>c</em>"],
+        ["_a_b_c_", "<em>a_b_c</em>"],
+        ["a_b_c", "a_b_c"],
+        ["snake_case_word here", "snake_case_word here"],
+        ["_a_ b _c_", "<em>a</em> b <em>c</em>"],
+        ["_x_ _y_ _z_", "<em>x</em> <em>y</em> <em>z</em>"],
+        ["a _b_ c _d_", "a <em>b</em> c <em>d</em>"],
+        ["_a _b_", "<em>a _b</em>"],
+        ["_a_ _b", "<em>a</em> _b"],
+        ["a_b_c d_e_f", "a_b_c d_e_f"]
+      ]
+    },
+    {
+      "area": "the corpus note's own mixed shapes",
+      "rows": [
+        ["***a**b*", "<strong>*a</strong>b*"],
+        ["**a*b**c*", "<strong>a*b</strong>c*"],
+        ["*a **b* c**", "<em>a **b</em> c**"],
+        ["~~*a*~~", "<del><em>a</em></del>"],
+        ["*~~a~~*", "<em><del>a</del></em>"],
+        ["~~*a~~*", "<del>*a</del>*"],
+        ["~~**b**~~", "<del><strong>b</strong></del>"],
+        ["**~~s~~**", "<strong><del>s</del></strong>"],
+        ["~~ spaced ~~", "~~ spaced ~~"],
+        ["****a b****", "*<strong>*a b**</strong>"],
+        ["***** x *****", "<strong>*</strong> x <strong>*</strong>"]
+      ]
+    }
+  ],
+  "derived_rules": [
+    "An opener run of n >= 3 splits positionally: (n-3) literal chars before the delimiter pair, then the 2-char delimiter, then exactly 1 literal char that lands INSIDE the element as its first content.",
+    "An `=` closer keeps the delimiter at the run's start, so the excess (n-2) chars fall AFTER the element. A `*` closer keeps the delimiter at the run's END, so the excess (n-2) chars fall INSIDE the element, before the close.",
+    "An `=` opener does not check left-flanking: `==== four` opens a mark across the space. An `=` closer does check right-flanking: `==a ==` stays literal. `=` openers pair across run lengths (`====a=====` and `==x===y==` both match).",
+    "A `*` run of n >= 5 is self-contained as an opener: it emits <strong> plus (n-4) literal stars plus </strong> and consumes the whole run, leaving the partner run literal when that partner is under 5.",
+    "A closer pairs with the OLDEST open opener, not the nearest: `_a_b _a_` and `_a _b_` and `*a **b* c**` all pair across a later unmatched opener, where the nearest-opener rule Silica follows now produces the CommonMark nesting instead.",
+    "`_` never opens or closes intraword (a_b_c is literal), and a run of `~~~~` at the start of a LINE is a code fence, not a strike run."
+  ]
+}
