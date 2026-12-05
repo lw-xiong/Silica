@@ -154,6 +154,31 @@ a certificate from Let's Encrypt, DNS-only, no proxy in front, as the privacy
 page says. From the nix repository, `just deploy-silica` builds and rsyncs
 this site, and `just rebuild-vps` applies the server configuration.
 
+### Cutting a release
+
+The content carries the version, and the download addresses carry the tag, so a release
+touches the site in six places. Grep the current version first — `grep -rn '0.9.64'
+sites/silica/content` finds them all:
+
+1. `content/index.html` — the badge, the footer's version line, the "built from the
+   `v…` tag" line, and the "What is in …" link.
+2. `content/download.html` — the front-matter description, the badge, the three download
+   buttons' hrefs and labels, the three `about … MB` sizes (the release's asset sizes),
+   and the `sha256sum -c …` example.
+3. `content/releases.html` — the description, the "Current:" badge, the current-release
+   section, and a row per release; the three published releases and the source tags are
+   different things and the page says so.
+4. `content/docs/index.md`, `docs/what-silica-is.md`, `docs/reference/differences.md` and
+   `legal.md` — the version in the warning and readiness wording.
+5. Any count or measurement that moved: `docs/reference/commands.md` ids and names,
+   `docs/reference/performance.md` and the README's benchmark table (re-run
+   `silica-bench`), the corpus count (the corpus test prints it).
+6. Push, then check the deploy run — the assertions fail the build on a dead asset, which
+   is what a wrong download href is.
+
+The app's own release procedure is unchanged: bump `Cargo.toml` and the README's badge
+together, tag `v*`, and let the release workflow publish.
+
 ### The GitHub Pages project page
 
 `.github/workflows/pages.yml` publishes the same build at
