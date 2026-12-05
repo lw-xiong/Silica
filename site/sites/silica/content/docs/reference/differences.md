@@ -27,7 +27,6 @@ Things Obsidian does that Silica intends to do and does not.
 
 | | |
 |---|---|
-| **Popout windows** | Do not exist here |
 | **Multiple vaults in one window** | Run Silica once per vault |
 | **Local graph depth beyond 1**, arrows, timelapse, screenshot export | See [the graph](/docs/app/graph/) |
 
@@ -40,9 +39,8 @@ Nothing left in this table yet.
 | | |
 |---|---|
 | **System trash on Windows and macOS** | Implemented on Linux (freedesktop trash with a `.trashinfo` record); elsewhere it falls back to the vault's `.trash/` |
-| **Themes (`cssTheme`)** | Base theme, accent color and fonts are honored; a CSS theme is not. Tier 3 |
-| **A few Settings controls** | Most rows write. The font families, excluded files, accent color and the theme list do not, because the control Obsidian offers for them is one Silica has not built |
-| **A context menu on a side-pane row** | The Files view and the Search pane have one; the other panes do not |
+| **A few Settings controls** | Every row writes — a toggle, a dropdown, a slider or a field. Two say "requires a restart" on their own line (Window frame style, Override config folder), and the Core-plugins toggles write the file but do not remove the pane, because that tab is informational |
+| **Row context menus** | The Files view and the side panes' tag and property rows have one; coverage is uneven |
 | **Vault-wide search and replace** | Replace works within one note |
 
 ### Markdown edge cases

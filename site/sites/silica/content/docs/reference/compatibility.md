@@ -13,7 +13,7 @@ what is promised and what is merely intended. The project uses four tiers.
 | **1** | Vault and format compatibility: no conversion, no data loss | In scope, and first |
 | **2** | Core feature parity with Obsidian's app and its 35 core plugins | In scope |
 | **3** | Theme compatibility | A variable-level subset of the 1,047 CSS custom properties |
-| **4** | Community plugin compatibility | **Out of scope.** A new native plugin API instead |
+| **4** | Community plugin compatibility | DOM-dependent plugins are out of scope; vault-only plugins run, and a native plugin API exists |
 
 ## Tier 1: the vault and the formats
 
@@ -68,9 +68,9 @@ phase by phase:
 |---|---|---|
 | 1. Spike | 50k-line editor, parser conformance corpus, 2 s vault index | **Done** |
 | 2. Reader | A daily user browses their real vault with no missing content | **Done** |
-| 3. Writer | The vault round-trips byte-identical after a week of mixed use in both apps | **In progress** |
-| 4. Parity | Core plugin parity | **Started**: the canvas view and writer, Bases and the PDF viewer are done; MathJax, the themes subset, URI and CLI are not |
-| 5. Ecosystem | Native plugin SDK | Not started |
+| 3. Writer | The vault round-trips byte-identical after a week of mixed use in both apps | **Done**: the round-trip harness runs against a real vault in CI |
+| 4. Parity | Core plugin parity | **Done**: canvas, Bases, the PDF viewer, math typesetting, the themes subset, `obsidian://` URIs and the CLI flags |
+| 5. Ecosystem | Native plugin SDK | **Done**: native and vault-only compatibility plugins both run |
 
 Note the shape of those gates: each is a claim about a person using the program, not a
 checklist of features. The phase-2 gate was checked by opening every note of a real vault
@@ -87,21 +87,26 @@ a theme's CSS cannot simply be applied. The plan is a **variable-level subset**:
 custom properties that carry the visual identity, meaning colors, fonts, sizes and radii,
 and read a theme's values for them.
 
-Today: `appearance.json`'s base theme, accent color and fonts are honored. `cssTheme` is not.
+Today: `appearance.json`'s base theme, accent color and fonts are honored, and a `cssTheme`
+is loaded and watched, so a theme change lands without a restart.
 
 ## Tier 4: community plugins
 
-**Obsidian's community plugins cannot run in Silica, and making them run is not a goal.**
+**DOM-dependent Obsidian plugins cannot run in Silica, and making them run is not a goal.**
+They are JavaScript written against an Electron application's API, with Node and the DOM;
+Silica is a native binary, and embedding a browser to host them would mean rebuilding the
+thing whose absence is the point.
 
-They are JavaScript modules written against an Electron application's API, with access to
-Node and the DOM. Silica is a native binary with no JavaScript runtime and no DOM. Embedding
-one to host them would mean rebuilding the thing whose absence is the point.
+Everything else about the ecosystem has landed, though. Installed plugins are classified:
+vault-only plugins — the ones that do not need a DOM — run in a per-plugin QuickJS host
+with a shimmed `app`, and their commands reach the palette and their settings tab reaches
+Settings. DOM-dependent plugins are refused with the reason rather than silently dropped.
+A plugin carrying a `silica.json` marker is a **native plugin of Silica's own**, written
+against the crate interface rather than the shim.
 
-Instead, tier 4 is a **native plugin API of Silica's own**, the last planned phase. The
-35 core plugins are being implemented as part of the application rather than as plugins.
-
-Your `community-plugins.json` and your plugins' manifests are still read and shown in
-[Settings](/docs/settings/), so the tab tells you truthfully what your vault has installed.
+Your `community-plugins.json` and your plugins' manifests are read and shown in
+[Settings](/docs/settings/), so the tab tells you truthfully what your vault has installed
+and which of it runs.
 
 ## Next
 
