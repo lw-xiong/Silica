@@ -60,21 +60,23 @@ durable as that reader.
 
 The practical reasons are more ordinary. A native application starts in a fraction of a
 second, scrolls a 50,000-line note inside a frame budget, holds a 20,000-note vault in a
-few hundred megabytes, and does not ship a browser engine to render a text file. If you
+tens of megabytes, and does not ship a browser engine to render a text file. If you
 live in your notes, that difference is felt hourly.
 
 ## Who it is for, today
 
-At version 0.3.2, honestly:
+At version 0.9.64, honestly:
 
 - Reading and searching a vault you maintain in Obsidian is a good fit now. So is browsing
   a large vault where a native reader is simply nicer, or wanting a second implementation to
   exist and being willing to file bugs against one.
-- Editing notes is workable with care: keep a backup, and preferably do a round-trip
-  test on a scratch copy first. The editor is real, with Live Preview, Source mode, find and
-  replace, multiple cursors and link-rewriting renames, but it is the newest code in the
-  project.
-- Not yet: anyone who needs community plugins or CSS themes.
+- Editing notes is real work now: Live Preview and Source, find and replace, multiple
+  cursors, autocompletion, the typed properties table, link-rewriting renames and autosave.
+  It is a pre-1.0 editor all the same, so keep a backup and do a round-trip test on a
+  scratch copy before you trust it with a vault you care about.
+- Community plugins and CSS themes: vault-only Obsidian plugins run in the plugin runtime
+  and community CSS themes are honoured, so this is no longer the gap it was — with the
+  compatibility limits the manual lists.
 
 ## Where to go next
 

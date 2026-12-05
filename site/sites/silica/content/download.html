@@ -1,28 +1,26 @@
 ---
 title: Download
 layout: page
-description: Download Silica 0.3.2 for Linux, Windows or macOS — one archive per platform with a SHA256SUMS file, on a permanent address that always resolves to the newest release. There is no installer: unpack it and run it against a vault. Free software under the MIT license.
+description: Download Silica 0.9.64 for Linux, Windows or macOS — one archive per platform, each with a .sha256 checksum beside it. There is no installer: unpack it and run it against a vault. Free software under the MIT license.
 ---
 <section class="hero" style="padding-bottom:24px">
-  <span class="badge pre">v0.3.2 · MIT · no installer, no account</span>
+  <span class="badge pre">v0.9.64 · MIT · no installer, no account</span>
   <h1>Unpack it and point it at a vault.</h1>
   <p class="lede">
-    Every release builds one archive per platform and a <code>SHA256SUMS</code> file over all of
-    them, published on both forges. There is nothing to install and nothing to configure: the
+    Every release builds one archive per platform, each published with a <code>.sha256</code>
+    checksum beside it. There is nothing to install and nothing to configure: the
     archive holds a single binary, and the binary takes the path to your vault.
   </p>
   <div class="btn-row">
     <a class="btn primary" id="dl-main" data-dl-main
-       href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-linux-x86_64.tar.gz">Download for Linux</a>
-    <a class="btn" href="/releases/">What is in 0.3.2</a>
+       href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-0.9.64-x86_64-unknown-linux-gnu.tar.gz">Download for Linux</a>
+    <a class="btn" href="/releases/">What is in 0.9.64</a>
     <a class="btn" href="/docs/install/">Installing, in the manual</a>
   </div>
   <p class="dim small" style="margin-top:22px">
-    That address has no version in it and always resolves to the newest release; each release
-    also carries the same archives named for their tag. GitHub carries all three platforms, and
-    because the homelab Forgejo runner has only a Linux container,
-    <a href="https://git./lw-xiong/Silica/releases">git.</a> carries the Linux
-    archive — the same build from the same tag.
+    The archive names carry their tag, so a saved link keeps working after the next release;
+    <a href="https://github.com/lw-xiong/Silica/releases/latest">the newest release</a> is one
+    click away and publishes all three platforms from the same tag.
   </p>
 </section>
 
@@ -38,8 +36,8 @@ description: Download Silica 0.3.2 for Linux, Windows or macOS — one archive p
   <div class="dl-grid">
     <div class="dl" data-platform="linux">
       <h3>Linux</h3>
-      <p class="os">x86-64 · <code>.tar.gz</code> · about 13 MB</p>
-      <a class="btn primary" href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-linux-x86_64.tar.gz">Download 0.3.2</a>
+      <p class="os">x86-64 · <code>.tar.gz</code> · about 28 MB</p>
+      <a class="btn primary" href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-0.9.64-x86_64-unknown-linux-gnu.tar.gz">Download 0.9.64</a>
       <ul>
         <li>Needs a Vulkan-capable driver; Wayland and X11 both work</li>
         <li>The reference machine: NixOS on Wayland with an NVIDIA GPU</li>
@@ -49,8 +47,8 @@ description: Download Silica 0.3.2 for Linux, Windows or macOS — one archive p
     </div>
     <div class="dl" data-platform="windows">
       <h3>Windows</h3>
-      <p class="os">x86-64 · <code>.zip</code> · about 9 MB</p>
-      <a class="btn" href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-windows-x86_64.zip">Download 0.3.2</a>
+      <p class="os">x86-64 · <code>.zip</code> · about 19 MB</p>
+      <a class="btn" href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-0.9.64-x86_64-pc-windows-msvc.zip">Download 0.9.64</a>
       <ul>
         <li>Run on Windows 11: starts, opens a vault and draws the hidden frame there too</li>
         <li>Not code signed: SmartScreen warns on first launch —
@@ -59,8 +57,8 @@ description: Download Silica 0.3.2 for Linux, Windows or macOS — one archive p
     </div>
     <div class="dl" data-platform="macos">
       <h3>macOS</h3>
-      <p class="os">Apple silicon (arm64) · <code>.tar.gz</code> · about 7 MB</p>
-      <a class="btn" href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-macos-aarch64.tar.gz">Download 0.3.2</a>
+      <p class="os">Apple silicon (arm64) · <code>.tar.gz</code> · about 20 MB</p>
+      <a class="btn" href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-0.9.64-x86_64-apple-darwin.tar.gz">Download 0.9.64</a>
       <ul>
         <li>Run on Apple silicon, where it draws Obsidian's macOS frame and uses the
         platform's text system; there is no Intel build</li>
@@ -70,13 +68,11 @@ description: Download Silica 0.3.2 for Linux, Windows or macOS — one archive p
     </div>
   </div>
   <p class="dim small" style="margin-top:18px">
-    Check what you downloaded against
-    <a href="https://github.com/lw-xiong/Silica/releases/latest/download/SHA256SUMS"><code>SHA256SUMS</code></a> from the same release:
-    <code>sha256sum -c --ignore-missing SHA256SUMS</code> on Linux,
-    <code>shasum -a 256 -c --ignore-missing SHA256SUMS</code> on macOS,
-    <code>Get-FileHash</code> on Windows. It lists both names of every archive, so the check
-    works whichever address you took.
-    <a href="/releases/">Build provenance and the signing key →</a>
+    Check what you downloaded against the
+    <code>.sha256</code> file published beside it in the same release:
+    <code>sha256sum -c silica-0.9.64-x86_64-unknown-linux-gnu.tar.gz.sha256</code> on Linux,
+    <code>shasum -a 256 -c …</code> on macOS, <code>Get-FileHash</code> on Windows.
+    <a href="/releases/">Every release, newest first →</a>
   </p>
 </section>
 
@@ -87,7 +83,7 @@ description: Download Silica 0.3.2 for Linux, Windows or macOS — one archive p
     opens it, Silica opens it, and it does not matter whether the folder has an
     <code>.obsidian</code> directory in it yet.
   </p>
-  <figure class="code"><span class="code-lang">shell</span><pre><code>tar xf silica-linux-x86_64.tar.gz
+  <figure class="code"><span class="code-lang">shell</span><pre><code>tar xf silica-0.9.64-x86_64-unknown-linux-gnu.tar.gz
 ./silica ~/notes                      # open a vault
 ./silica ~/notes --note "Welcome"     # open it on a note
 ./silica ~/notes --note "Spec#Parser" # open it scrolled to a heading</code></pre></figure>
@@ -112,12 +108,12 @@ cargo test --workspace                      # the library suites, including the 
 ./target/release/silica ~/notes</code></pre></figure>
   <div class="grid" style="margin-top:22px">
     <div class="card">
-      <span class="k">Mirrors</span>
-      <h3>Two forges, one history</h3>
-      <p>The repository lives on <a href="https://github.com/lw-xiong/Silica">GitHub</a> and on
-      <a href="https://git./lw-xiong/Silica">git.</a>, and a <code>v*</code>
-      tag pushed to both builds a release on both. Either is a fine place to clone from; issues
-      and patches are read on both.</p>
+      <span class="k">Source</span>
+      <h3>One repository</h3>
+      <p>The repository lives on
+      <a href="https://github.com/lw-xiong/Silica">GitHub</a>, and a <code>v*</code> tag pushed
+      there builds the release. It is the place to clone from, read the code, and file issues
+      and patches.</p>
     </div>
     <div class="card">
       <span class="k">License</span>
@@ -133,7 +129,7 @@ cargo test --workspace                      # the library suites, including the 
   <h2>Before you open a vault you care about</h2>
   <p class="lede">
     Silica reads a vault well and writes one carefully, but writing is the newer half and this
-    is v0.3.2. Two habits cost nothing and remove the whole risk:
+    is v0.9.64. Two habits cost nothing and remove the whole risk:
   </p>
   <ul>
     <li><strong>Have a backup.</strong> A copy of the folder, or a git repository in it, or

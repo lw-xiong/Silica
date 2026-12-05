@@ -26,7 +26,7 @@ There is no free tier, no paid tier, no license key, no activation and no accoun
 is nothing to buy, so there is nothing to refund.
 
 > **Warning** The no-warranty clause is not boilerplate here. Silica edits the files in your
-> vault in place, it is version 0.3.2, and its writing half is unfinished. Keep a backup of
+> vault in place, it is version 0.9.64, and it is a pre-1.0 editor. Keep a backup of
 > any vault you open with it. If a bug of ours destroys a note, the license means the loss
 > is yours — so please do not let a vault exist only inside an editor this young.
 
@@ -72,11 +72,11 @@ site works and are not shared. The company's full statement is at
 
 | For | Address |
 |---|---|
-| Bugs, patches, feature discussion | [GitHub issues](https://github.com/lw-xiong/Silica/issues) or [git.](https://git./lw-xiong/Silica/issues) |
-| Anything else about Silica | [support@](mailto:support@) |
-| Licensing and legal | [legal@](mailto:legal@) |
-| Privacy | [privacy@](mailto:privacy@) |
-| Security reports | [security@](mailto:security@) |
+| Bugs, patches, feature discussion | [GitHub issues](https://github.com/lw-xiong/Silica/issues) |
+| Anything else about Silica | [GitHub issues](https://github.com/lw-xiong/Silica/issues) |
+| Licensing and legal | [GitHub issues](https://github.com/lw-xiong/Silica/issues) |
+| Privacy | [GitHub issues](https://github.com/lw-xiong/Silica/issues) |
+| Security reports | [GitHub issues](https://github.com/lw-xiong/Silica/issues), privately if it is a vulnerability |
 
 A bug report in public is usually worth more than an email, because the next person with
 the same problem can find it.

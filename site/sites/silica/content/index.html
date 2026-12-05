@@ -5,7 +5,7 @@ description: Silica is a native knowledge base written in Rust that opens Obsidi
 ---
 <section class="hero">
   <img class="mark" src="/assets/logo.png" alt="" width="120" height="120">
-  <span class="badge pre">Early days · v0.3.2 · reading is solid, writing is young</span>
+  <span class="badge pre">Early alpha · v0.9.64 · reader and writer substantially complete</span>
   <h1>Your vault, opened natively.</h1>
   <p class="lede">
     Silica is a knowledge base written in Rust that opens an
@@ -15,13 +15,13 @@ description: Silica is a native knowledge base written in Rust that opens Obsidi
     of anything. It is an independent implementation, and it is not affiliated with Obsidian.
   </p>
   <div class="btn-row" data-dl-row>
-    <a class="btn primary" data-dl="linux" href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-linux-x86_64.tar.gz">Download for Linux</a>
-    <a class="btn" data-dl="windows" href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-windows-x86_64.zip">Download for Windows</a>
-    <a class="btn" data-dl="macos" href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-macos-aarch64.tar.gz">Download for macOS</a>
+    <a class="btn primary" data-dl="linux" href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-0.9.64-x86_64-unknown-linux-gnu.tar.gz">Download for Linux</a>
+    <a class="btn" data-dl="windows" href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-0.9.64-x86_64-pc-windows-msvc.zip">Download for Windows</a>
+    <a class="btn" data-dl="macos" href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-0.9.64-x86_64-apple-darwin.tar.gz">Download for macOS</a>
     <a class="btn" href="/docs/">Read the manual</a>
   </div>
   <p class="dim small" style="margin-top:22px">
-    Version 0.3.2, free software under the MIT license, with the
+    Version 0.9.64, free software under the MIT license, with the
     <a href="https://github.com/lw-xiong/Silica">source on GitHub</a>. All three builds run on
     real hardware; none of them is code signed — see
     <a href="#where-it-is">where it is</a> before you point it at a vault you care about.
@@ -41,15 +41,15 @@ description: Silica is a native knowledge base written in Rust that opens Obsidi
 <section class="band" id="get-it">
   <h2>Get it</h2>
   <p class="lede">
-    One archive per platform, built from the <code>v0.3.2</code> tag with a
-    <code>SHA256SUMS</code> file over all three. There is no installer and nothing to configure:
+    One archive per platform, built from the <code>v0.9.64</code> tag with a
+    <code>.sha256</code> checksum beside each archive. There is no installer and nothing to configure:
     the archive holds a single binary, and the binary takes the path to your vault.
   </p>
   <div class="dl-grid">
     <div class="dl" data-platform="linux">
       <h3>Linux <span class="tag now">Daily</span></h3>
-      <p class="os">x86-64 · tar.gz · about 13 MB</p>
-      <a class="btn primary" href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-linux-x86_64.tar.gz">Download</a>
+      <p class="os">x86-64 · tar.gz · about 28 MB</p>
+      <a class="btn primary" href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-0.9.64-x86_64-unknown-linux-gnu.tar.gz">Download</a>
       <ul>
         <li>The platform Silica is developed on, and the one it is used on daily</li>
         <li>Needs a Vulkan-capable driver; Wayland and X11 both work</li>
@@ -57,8 +57,8 @@ description: Silica is a native knowledge base written in Rust that opens Obsidi
     </div>
     <div class="dl" data-platform="windows">
       <h3>Windows <span class="tag now">Tested</span></h3>
-      <p class="os">x86-64 · zip · about 9 MB</p>
-      <a class="btn" href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-windows-x86_64.zip">Download</a>
+      <p class="os">x86-64 · zip · about 19 MB</p>
+      <a class="btn" href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-0.9.64-x86_64-pc-windows-msvc.zip">Download</a>
       <ul>
         <li>Run on Windows 11: opens a vault and draws the hidden frame there too</li>
         <li>Unsigned: SmartScreen warns once — <em>More info › Run anyway</em></li>
@@ -66,8 +66,8 @@ description: Silica is a native knowledge base written in Rust that opens Obsidi
     </div>
     <div class="dl" data-platform="macos">
       <h3>macOS <span class="tag now">Tested</span></h3>
-      <p class="os">Apple silicon · tar.gz · about 7 MB</p>
-      <a class="btn" href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-macos-aarch64.tar.gz">Download</a>
+      <p class="os">Apple silicon · tar.gz · about 20 MB</p>
+      <a class="btn" href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-0.9.64-x86_64-apple-darwin.tar.gz">Download</a>
       <ul>
         <li>Run on Apple silicon, with the macOS frame and text system; no Intel build</li>
         <li>Not notarized: open it the first time with <em>right-click › Open</em></li>
@@ -76,7 +76,7 @@ description: Silica is a native knowledge base written in Rust that opens Obsidi
   </div>
   <p class="dim small" style="margin-top:18px">
     Those three addresses always point at the newest release.
-    <a href="/releases/">What is in 0.3.2, and every release before it →</a> ·
+    <a href="/releases/">What is in 0.9.64, and every release before it →</a> ·
     <a href="/download/">Checksums, signatures and building from source →</a>
   </p>
 </section>
@@ -132,7 +132,7 @@ description: Silica is a native knowledge base written in Rust that opens Obsidi
   </figure>
   <div class="stats">
     <div class="stat"><b>652/652</b><span>CommonMark 0.31.2 spec examples, byte-identical HTML</span></div>
-    <div class="stat"><b>1007/1009</b><span>corpus notes rendering as Obsidian 1.13.7 renders them</span></div>
+    <div class="stat"><b>1008/1009</b><span>corpus notes rendering as Obsidian 1.13.7 renders them</span></div>
     <div class="stat"><b>244</b><span>Obsidian command ids, with their default hotkeys</span></div>
     <div class="stat"><b>&lt; 2 s</b><span>to index a 20,000-file vault, cold</span></div>
   </div>
@@ -168,7 +168,7 @@ description: Silica is a native knowledge base written in Rust that opens Obsidi
       lists and autosave. New note, rename, move, copy and delete all rewrite the links in the
       rest of the vault the way Obsidian does, keeping each link's style and alias. Frontmatter
       is a typed properties table, <code>[[</code> and <code>#</code> complete against the vault,
-      the sixteen table commands edit a table cell by cell, and templates, daily notes, tab
+      the nineteen table commands edit a table cell by cell, and templates, daily notes, tab
       groups and bookmarks are in. What is left is the gate itself: a week of mixed use in both
       apps with the vault still byte-identical.</p>
       <p style="margin-top:.8em"><a href="/docs/app/editing/">Editing a note →</a></p>
@@ -233,10 +233,10 @@ description: Silica is a native knowledge base written in Rust that opens Obsidi
 <section class="band" id="where-it-is">
   <h2>Where it is, plainly</h2>
   <p class="notice">
-    <strong>Silica is v0.3.2 and the writing half is mid-flight.</strong> Keep a backup of any
-    vault you open with it, and if the vault matters, let Silica read it and let Obsidian write
-    it until the round-trip gate is met. Reading a vault is well covered; editing is newer code
-    against files you cannot get back.
+    <strong>Silica is v0.9.64, before 1.0, and it edits your files in place.</strong> The
+    reader and the writer are both substantially complete — every phase has landed, plugins
+    included — but this is still an early alpha, so keep a backup of any vault you open with it
+    before you let it write.
   </p>
   <div class="grid">
     <div class="card">

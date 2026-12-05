@@ -107,7 +107,7 @@ Two test suites are not allowed to go down:
 - `tests/corpus.rs`, a vault of 1,000 generated notes plus nine hand-written edge cases,
   against the HTML Obsidian 1.13.7 produced for each. Both sides are reduced to a canonical
   token stream, with no copy buttons, icons, MathJax output or `dir` attributes, before
-  comparison. 1,007 of 1,009 match.
+  comparison. 1,008 of 1,009 match.
 
 A third, `rename_corpus.rs`, renames every note in the corpus under every link format, moves
 its folders, and renames its attachments, asserting each time that every resolved link still
@@ -130,8 +130,7 @@ at a time, and the app is run on a real GPU before the bump is committed.
 
 ## Where the source is
 
-[github.com/lw-xiong/Silica](https://github.com/lw-xiong/Silica) and
-[git./lw-xiong/Silica](https://git./lw-xiong/Silica). The specification and
+[github.com/lw-xiong/Silica](https://github.com/lw-xiong/Silica). The specification and
 the development notes live in `docs/silica`, which is itself an Obsidian vault, dogfooded by
 Silica, so anything the two apps disagree about in it is a bug or a specification gap.
 

@@ -61,7 +61,7 @@ appear only while the cursor is in one, and `graph:open-local` is gone with no f
 
 What is in the palette today: the palette and switcher themselves, Search, the graph and
 local graph, toggling reading view and source mode, save, find and find-replace, the editor's
-formatting and list commands, the heading commands, multiple cursors, the sixteen table
+formatting and list commands, the heading commands, multiple cursors, the nineteen table
 commands, the three template commands and the three daily-note ones, back and forward,
 Settings, both sidebar toggles, Files and reveal-active-file, new note (three variants), new
 folder, move, make a copy, rename, delete, the tab and tab-group commands, the canvas

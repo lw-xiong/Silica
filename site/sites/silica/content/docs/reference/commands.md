@@ -1,12 +1,12 @@
 ---
 title: Commands and hotkeys
-description: The commands Silica registers: the 256 Obsidian command ids, the 295 with an observed desktop name, the 41 with a default hotkey, and 292 ids Silica can actually run today (234 Obsidian + 58 `silica:`-prefixed), with every id and default key listed.
+description: The commands Silica registers: the 316 command ids, the 298 with an observed desktop name, the 41 with a default hotkey, and 292 ids Silica can actually run today (234 Obsidian + 58 `silica:-prefixed`), with every id and default key listed.
 ---
 
 # Commands and hotkeys
 
-Silica registers **313 command ids**: the **256** exact strings Obsidian 1.12.7 registers, plus
-**60** `silica:`-prefixed ones. Of those, **295 have an observed desktop name**. **41** carry a
+Silica registers **316 command ids**: the **256** exact strings Obsidian 1.12.7 registers, plus
+**60** `silica:`-prefixed ones. Of those, **298 have an observed desktop name**. **41** carry a
 default hotkey. **292** do something in Silica today.
 
 Those four numbers are different things and the difference is the point:
@@ -17,7 +17,7 @@ Those four numbers are different things and the difference is the point:
 - A **default hotkey** is Obsidian's binding, applied unless your file overrides it.
 - **Runnable** means Silica implements the behavior. The [command
   palette](/docs/app/switcher/) offers only these; the [Hotkeys tab](/docs/hotkeys/) lists
-  all 313, so you can see your bindings for everything else.
+  all 316, so you can see your bindings for everything else.
 
 Some of the 292 are runnable only in the right place, which is also how Obsidian treats
 them: **74** need an editor on screen with the keyboard in it, so they leave the palette in

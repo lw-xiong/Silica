@@ -67,13 +67,13 @@ are the ones that change how Silica behaves:
 So are auto-pairing of brackets and of Markdown (`autoPairBrackets`, `autoPairMarkdown`),
 which take effect on the next keystroke without reopening the note.
 
-Settings that are **shown but not yet acted on** include spellcheck, Vim mode, inline title,
-fold heading and fold indent, line numbers, indent guides, right-to-left, window frame style,
-and `cssTheme`. They are read from your configuration and displayed truthfully, and changing
-one still writes the key for Obsidian to honor, but the behavior behind them is not
-implemented here. Each such row says so on its own line, as "not in Silica yet", or "on
-restart" for the theme and the fonts, so you can tell which is which without leaving the
-window.
+The same is true of spellcheck (a real Hunspell dictionary, with corrections on
+right-click), Vim key bindings, the inline title, folded headings and indents, line
+numbers, indent guides and right-to-left: each is read from your configuration and each
+changes how Silica behaves. Only **Window frame style** and **Override config folder**
+wait for a restart, and their rows say so. A settings test asserts the exact list of
+toggles Silica honours — implementing one means removing its tag, and the test fails if a
+tag lies — so nothing on this page has to be taken on trust for long.
 
 ## Core and community plugins
 
@@ -86,10 +86,12 @@ corresponding pane from Silica.
 The **Community plugins** tab lists your installed plugins, read from
 `community-plugins.json` and each plugin's manifest: name, version, author, description.
 
-> **Note** Community plugins are **listed, not run**. They are JavaScript written against an
-> Electron application; Silica is a native binary and cannot execute them. A native plugin
-> interface of Silica's own is the last planned phase. See [Obsidian
-> compatibility](/docs/reference/compatibility/).
+> **Note** Community plugins are **classified, then run when they can be**. Vault-only
+> plugins — the ones that do not need a DOM — run in a per-plugin QuickJS host with a
+> shimmed `app`, and their commands appear in the palette and their settings tab here.
+> DOM-dependent plugins are refused with the reason, not silently dropped. A `silica.json`
+> marker flags a plugin written natively for Silica. See
+> [Obsidian compatibility](/docs/reference/compatibility/) for the tiers.
 
 ## Not shown
 

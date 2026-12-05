@@ -10,15 +10,13 @@ put it wherever you keep such things, and run it with the path to a vault.
 
 ## Get a binary
 
-Releases are published on [GitHub](https://github.com/lw-xiong/Silica/releases) (Linux x86-64,
-Windows x86-64, macOS on Apple silicon) and on
-[git.](https://git./lw-xiong/Silica/releases) (Linux x86-64). Both come
-from the same `v*` tag and the same commit; the homelab runner only has a Linux container,
-which is the whole reason the two lists differ.
+Releases are published on [GitHub](https://github.com/lw-xiong/Silica/releases) from a
+`v*` tag: one archive per platform — Linux x86-64, Windows x86-64 and macOS on Apple
+silicon — each with a `.sha256` checksum beside it.
 
 ```shell
-tar xf silica-x86_64-unknown-linux-gnu.tar.gz
-sha256sum -c SHA256SUMS      # against the file in the same release
+tar xf silica-0.9.64-x86_64-unknown-linux-gnu.tar.gz
+sha256sum -c silica-0.9.64-x86_64-unknown-linux-gnu.tar.gz.sha256   # the checksum beside it
 ./silica ~/notes
 ```
 

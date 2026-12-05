@@ -45,7 +45,7 @@ nothing, which is what Obsidian does too. A `|` typed into a cell is written `\|
 newline becomes a space, because either would otherwise restructure the table. In Source
 mode you edit the pipes directly.
 
-Obsidian's sixteen table commands are all here: add, move, duplicate and delete rows and
+Obsidian's nineteen table commands are all here: add, move, duplicate and delete rows and
 columns, set a column's alignment, insert a table. Like Obsidian's, they are offered only
 while the cursor is in a table. Each **rewrites the whole table**, with every cell padded to
 its column's width, outer pipes added, short rows filled out, and the delimiter grown to

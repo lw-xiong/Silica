@@ -153,8 +153,7 @@ permanent; see [tier 4](/docs/reference/compatibility/).
 
 ## Reporting a bug
 
-[GitHub issues](https://github.com/lw-xiong/Silica/issues) or
-[git.](https://git./lw-xiong/Silica/issues). What helps:
+[GitHub issues](https://github.com/lw-xiong/Silica/issues). What helps:
 
 - Your platform, and whether you built from source or downloaded a release.
 - The smallest note or vault that shows it. A three-line note beats a description.

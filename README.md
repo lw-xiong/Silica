@@ -17,9 +17,9 @@ Silica is a native desktop knowledge base written in Rust on GPUI. It opens an O
 
 ## Status
 
-Reader and writer are substantially complete. All five development phases have landed, including phase 5 (plugins). `silica-markdown` parses CommonMark (all 652 spec examples) plus the GitHub extensions Obsidian uses into a single spanned tree with byte spans, and renders reading-view HTML that matches Obsidian on all 1,009 corpus notes.
+Reader and writer are substantially complete. All five development phases have landed, including phase 5 (plugins). `silica-markdown` parses CommonMark (all 652 spec examples) plus the GitHub extensions Obsidian uses into a single spanned tree with byte spans, and renders reading-view HTML that matches Obsidian on 1,008 of 1,009 corpus notes.
 
-The app opens a real vault in a three-pane shell: Files, reading view, and side panes for Backlinks, Outgoing links, Tags, All properties, Outline, and live Graph view. The reading view also lists a note's backlinks at its bottom (↗ per linking note, click to open), toggleable with `backlink:toggle-backlinks-in-document`. Search supports grouping, sorting, copying results, vault-wide search & replace, and term-index candidate pre-filtering (~10 ms across 20,000 notes). The quick switcher, graph, command palette, and a Settings modal that writes are all present. Notes open in Live Preview or Source mode with find and replace, multiple cursors, auto-pairing, collapsible headings and lists, and autosave. Fenced code highlights in 80+ languages, and Live Preview renders task boxes, raw `<table>` blocks, and inline HTML elements the way the reading view does — a cursor anywhere in an element brings its source back, and what the overlay cannot draw (a script, an unclosed tag, a lone `<br>`) stays as source. The update-links prompt's **Always** answer rewrites links from then on without asking. Wikilinks (`[[`, `![[`) and tags (`#`) autocomplete against the vault's files, aliases, headings, tags, and block references. Clipboard images and dropped files save to the vault's attachment folder and insert embeds. A paste of copied rich text (`autoConvertHtml` on) is converted to Markdown the way Obsidian writes it — headings, lists, quotes, tables, code fences, `==highlight==` and `~~strike~~` all keep their shape. Frontmatter is an editable, typed properties table that rewrites only the lines it changes. The spellchecker (`editor:toggle-spellcheck`) reads a real Hunspell dictionary — the bundled SCOWL `en_US`, or the `spellcheckLanguages` setting's dictionaries when this machine has them — and a right-click on a misspelled word offers the dictionary's corrections and can add the word to the custom dictionary. Tabs can be linked: a right-click on a tab offers "Link with tab...", the next tab clicked joins it, and the tabs of a link follow each other to the file one of them opens. `graph:open-local` opens the
+The app opens a real vault in a three-pane shell: Files, reading view, and side panes for Backlinks, Outgoing links, Tags, All properties, Outline, and live Graph view. The reading view also lists a note's backlinks at its bottom (↗ per linking note, click to open), toggleable with `backlink:toggle-backlinks-in-document`. Search supports grouping, sorting, copying results, vault-wide search & replace, and term-index candidate pre-filtering (~10 ms across 20,000 notes). The quick switcher, graph, command palette, and a Settings modal that writes are all present. Notes open in Live Preview or Source mode with find and replace, multiple cursors, auto-pairing, collapsible headings and lists, and autosave. Fenced code renders in a monospaced face — language-based syntax highlighting is not implemented yet — and Live Preview renders task boxes, raw `<table>` blocks, and inline HTML elements the way the reading view does — a cursor anywhere in an element brings its source back, and what the overlay cannot draw (a script, an unclosed tag, a lone `<br>`) stays as source. The update-links prompt's **Always** answer rewrites links from then on without asking. Wikilinks (`[[`, `![[`) and tags (`#`) autocomplete against the vault's files, aliases, headings, tags, and block references. Clipboard images and dropped files save to the vault's attachment folder and insert embeds. A paste of copied rich text (`autoConvertHtml` on) is converted to Markdown the way Obsidian writes it — headings, lists, quotes, tables, code fences, `==highlight==` and `~~strike~~` all keep their shape. Frontmatter is an editable, typed properties table that rewrites only the lines it changes. The spellchecker (`editor:toggle-spellcheck`) reads a real Hunspell dictionary — the bundled SCOWL `en_US`, or the `spellcheckLanguages` setting's dictionaries when this machine has them — and a right-click on a misspelled word offers the dictionary's corrections and can add the word to the custom dictionary. Tabs can be linked: a right-click on a tab offers "Link with tab...", the next tab clicked joins it, and the tabs of a link follow each other to the file one of them opens. `graph:open-local` opens the
 open note's local graph in a split group of its own, as a tab linked with the note's tab, so the
 graph re-centres on the note you move to.
 
@@ -43,11 +43,11 @@ Measured on a Lenovo Legion 5 (CachyOS, AMD Ryzen 5 4600H, 12 threads) with `cra
 
 | Metric | Measured | Target / Gate |
 | --- | --- | --- |
-| **Vault index** (scan + read + index + resolve) | **736 ms** (762 ms cold) | < 2.00 s budget (**PASS**) |
-| **Search** (20k notes, term index + parallel match) | **~10 ms** | Zero perceptible screen delay |
-| **Markdown parse** (20k notes) | **394 ms** (~20 µs/note) | Zero perceptible screen delay |
-| **HTML export** (20k notes) | **3.34 s** (~5,992 notes/sec) | Standalone static site export |
-| **Memory** (RSS, 20k notes loaded) | **~48 MB** | Lightweight footprint |
+| **Vault index** (scan + read + index + resolve) | **395 ms** cold, **265 ms** warm | < 2.00 s budget (**PASS**) |
+| **Search** (20k notes, term index + parallel match) | **~1 ms** for a term matching few notes; **~200 ms** for one matching 18,462 | Zero perceptible screen delay while typing |
+| **Markdown parse** (20k notes) | **95 ms** (~5 µs/note) | Zero perceptible screen delay |
+| **HTML export** (20k notes) | **2.29 s** (~8,746 notes/sec) | Standalone static site export |
+| **Memory** (peak RSS, full index of the 20k-note vault) | **~198 MB** | Lightweight footprint |
 
 All operations execute with zero perceptible latency — searches return as you type, index builds complete in under a second, and exports render thousands of notes per second.
 
@@ -82,7 +82,7 @@ cargo run --release -p silica-bench -- export /tmp/test-vault /tmp/export-out
 | `silica-templates` | Template placeholders and date formats |
 | `silica-formats` | On-disk formats: file kinds, `app.json`, JSON Canvas 1.0, Bases YAML |
 | `silica-bases` | The Bases expression language |
-| `silica-commands` | 284 command ids and default hotkeys |
+| `silica-commands` | 316 command ids and default hotkeys |
 | `silica-canvas` | Canvas model: viewport, edges, selection, undo |
 | `silica-pdf` | PDF rendering (pages, outline, find bar) and full-text indexing |
 | `silica-math` | TeX math typesetting (KaTeX-compatible pure-Rust engine) |
