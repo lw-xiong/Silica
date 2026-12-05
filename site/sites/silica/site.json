@@ -19,8 +19,7 @@
     { "text": "Releases", "url": "/releases/" },
     { "text": "Download", "url": "/download/" },
     { "text": "Source", "url": "https://github.com/lw-xiong/Silica" },
-    { "text": "Legal", "url": "/legal/" },
-    { "text": "", "url": "https:///" }
+    { "text": "Legal", "url": "/legal/" }
   ],
   "notFound": "<p>That address is not part of this site. The <a href=\"/docs/\">manual's contents</a> is a good place to pick the thread back up.</p>",
   "sidebar": [

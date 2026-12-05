@@ -58,6 +58,7 @@ sites/silica/assets/   logo.svg, favicon.svg, silica.css, platform.ts and Inter,
 sites/silica/assets/img/app/  the README's recordings, copied by `just site-media`
 dist/silica/           the output to deploy (gitignored)
 tsconfig.json          compiles shared/ and sites/ .ts sources; the .mjs builder stays out
+pages-prefix.mjs       rewrites a built site onto a deployment base (GitHub Pages)
 ```
 
 A page at `content/docs/app/files.md` is served at `/docs/app/files/`. Front
@@ -150,3 +151,17 @@ index, and there is no server. silica.cc is served by the Hostinger VPS
 a certificate from Let's Encrypt, DNS-only, no proxy in front, as the privacy
 page says. From the nix repository, `just deploy-silica` builds and rsyncs
 this site, and `just rebuild-vps` applies the server configuration.
+
+### The GitHub Pages project page
+
+`.github/workflows/pages.yml` publishes the same build at
+`https://lw-xiong.github.io/Silica/`. A project page is served under
+`/<repo>/`, which the build does not know about, so the workflow patches
+`site.json` onto that base (`baseUrl`, `host`) before building and then runs
+`node pages-prefix.mjs dist/silica /Silica/`, which brings the URLs the
+builder writes against its own root onto the same base: the verbatim
+`content/*.html` pages and the 404, the canonical and og:url, the sitemap and
+robots, and the search index. The workflow asserts the result — every internal
+link, canonical, sitemap and index entry carries the base, and the artifacts a
+reader can land on are all present — before the upload. The VPS deploy is
+untouched: it builds from the same source with the root base in `site.json`.

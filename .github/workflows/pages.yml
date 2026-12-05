@@ -1,0 +1,82 @@
+name: Deploy site
+
+# The informational site and the manual, published as a project page at
+# https://lw-xiong.github.io/Silica/. GitHub serves a project page under
+# /<repo>/, so the build is patched onto that base before it ships: without
+# the prefix the site resolves at the host root and nowhere else. The same
+# output serves the site's own domain unchanged.
+on:
+  push:
+    branches: [main]
+    paths:
+      - site/**
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+
+      # The generator checks every internal link and in-page anchor and exits 1
+      # on a dead one, so a green build here is a manual with no broken
+      # cross-references. site.json is patched to this deployment's base and
+      # host before the build so the rendered pages already carry the prefix;
+      # pages-prefix.mjs then brings the verbatim .html pages, the canonical,
+      # the sitemap, robots and the search index onto the same base.
+      - name: Build the site for the project page
+        working-directory: site
+        run: |
+          set -euo pipefail
+          npm ci
+          node -e "const fs=require('fs');const p='sites/silica/site.json';const s=JSON.parse(fs.readFileSync(p,'utf8'));s.baseUrl='/Silica/';s.host='lw-xiong.github.io';fs.writeFileSync(p,JSON.stringify(s,null,2)+'\n')"
+          npm run build
+          node pages-prefix.mjs dist/silica /Silica/
+
+      # A deploy is one artifact: every entry a reader can land on has to be in
+      # it, and every internal link has to carry the project-page base. Each
+      # check below names the failure it catches rather than failing silently:
+      # a missing 404 ships the host's default, a search index without the
+      # prefix navigates readers off the page on every result click.
+      - name: Assert the deployment
+        working-directory: site
+        run: |
+          set -euo pipefail
+          for f in index.html 404.html search-index.json sitemap.xml robots.txt assets/logo.svg assets/favicon.svg; do
+            test -f "dist/silica/$f" || { echo "::error::dist/silica/$f missing from the build"; exit 1; }
+          done
+          grep -q 'href="/Silica/"' dist/silica/index.html || {
+            echo "::error::the home page does not link the project-page base"; exit 1; }
+          unprefixed=$(grep -rhoE '(href|src)="/[^"]*"' dist/silica --include='*.html' | grep -v '="/Silica/' || true)
+          [ -z "$unprefixed" ] || {
+            echo "::error::root-absolute link(s) left in the build:"; echo "$unprefixed"; exit 1; }
+          grep -q 'rel="canonical" href="https://lw-xiong.github.io/Silica/' dist/silica/index.html || {
+            echo "::error::the canonical URL is not on the project page"; exit 1; }
+          grep -q '<loc>https://lw-xiong.github.io/Silica/' dist/silica/sitemap.xml || {
+            echo "::error::the sitemap does not use the project-page base"; exit 1; }
+          grep -q '"u":"/Silica/' dist/silica/search-index.json || {
+            echo "::error::the search index is not on the project-page base"; exit 1; }
+          echo "deployment ok: $(find dist/silica -type f | wc -l) files"
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site/dist/silica
+      - uses: actions/deploy-pages@v4
+        id: deployment
