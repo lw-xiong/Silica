@@ -163,7 +163,11 @@ this site, and `just rebuild-vps` applies the server configuration.
 `node pages-prefix.mjs dist/silica /Silica/`, which brings the URLs the
 builder writes against its own root onto the same base: the verbatim
 `content/*.html` pages and the 404, the canonical and og:url, the sitemap and
-robots, and the search index. The workflow asserts the result — every internal
-link, canonical, sitemap and index entry carries the base, and the artifacts a
-reader can land on are all present — before the upload. The VPS deploy is
-untouched: it builds from the same source with the root base in `site.json`.
+robots, and the search index. It also versions the favicon URL
+(`?v=crystal`), because a browser caches the tab icon by URL and would keep
+the previous mark at the old address until its cache was cleared by hand;
+bump the query on every mark change. The workflow asserts the result — every
+internal link, canonical, sitemap and index entry carries the base, and the
+artifacts a reader can land on are all present — before the upload. The VPS
+deploy is untouched: it builds from the same source with the root base in
+`site.json`.
