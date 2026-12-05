@@ -28,7 +28,11 @@ const rewrite = (s) => s
   .replace(new RegExp(`https://${HOST}/`, 'g'), `https://${HOST}${BASE}`)
   // Search results navigate to the indexed URL; without the prefix a click
   // leaves the project page for a path the host serves from nothing.
-  .replace(/"u":"\/(?!Silica\/)/g, `"u":"${BASE}`);
+  .replace(/"u":"\/(?!Silica\/)/g, `"u":"${BASE}`)
+  // Browsers cache the tab icon by URL, so a favicon rewritten at the same
+  // address keeps showing the old mark until the cache is cleared by hand.
+  // Versioning the URL forces the fetch; bump the query on every mark change.
+  .replace(/(href=")\/Silica\/assets\/favicon\.svg(")/g, '$1/Silica/assets/favicon.svg?v=crystal$2');
 
 let files = 0;
 const missing = [];
@@ -42,7 +46,7 @@ for (const f of walk(ROOT)) {
   // a broken img at runtime, so verify every asset reference resolves on disk.
   if (isPage) {
     for (const m of after.matchAll(/(?:href|src)="\/Silica\/assets\/[^"]*"/g)) {
-      const ref = m[0].slice(m[0].indexOf('"') + 1, -1).slice(BASE.length);
+      const ref = m[0].slice(m[0].indexOf('"') + 1, -1).slice(BASE.length).replace(/\?.*$/, '');
       if (!existsSync(path.join(ROOT, ref))) missing.push(`${f} -> ${ref}`);
     }
   }
