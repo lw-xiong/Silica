@@ -58,7 +58,7 @@ jobs:
         working-directory: site
         run: |
           set -euo pipefail
-          for f in index.html 404.html search-index.json sitemap.xml robots.txt assets/logo.svg assets/favicon.svg; do
+          for f in index.html 404.html search-index.json sitemap.xml robots.txt assets/logo.png assets/favicon.svg; do
             test -f "dist/silica/$f" || { echo "::error::dist/silica/$f missing from the build"; exit 1; }
           done
           grep -q 'href="/Silica/"' dist/silica/index.html || {
