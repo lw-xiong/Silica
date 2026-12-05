@@ -5,9 +5,11 @@ description: The right dock, with Backlinks and their linked and unlinked mentio
 
 # Backlinks and the side panes
 
-The right dock holds five tabs, in Obsidian's order: Backlinks, Outgoing links, Tags, All
-properties, Outline. Three are about the note you are reading; Tags and All properties are
-about the whole vault. `app:toggle-right-sidebar` hides and shows the dock, and each tab has
+The right dock holds Obsidian's five panes, in Obsidian's order: Backlinks, Outgoing
+links, Tags, All properties, Outline. Three are about the note you are reading; Tags and
+All properties are about the whole vault. Beside them sit the tabs Silica adds itself —
+the graph, the calendar, the local graph, Footnotes, File recovery, the Task inbox,
+Flashcards and the AI chat — which have [their own page](/docs/app/right-dock/). `app:toggle-right-sidebar` hides and shows the dock, and each tab has
 a command of its own so you can bind a key straight to it.
 
 ## Backlinks
@@ -126,8 +128,9 @@ link counts, because a note appearing can make a link elsewhere resolve.
 
 ## Not yet
 
-- A right-click menu on a pane row. The [Files view](/docs/app/files/)'s is the only one in
-  the app so far.
+- A right-click menu on a pane row. The Tags and All properties panes have one — search,
+  rename and copy on a tag, search on a property — and the Files view has its own; the
+  Backlinks and Outline rows do not yet.
 - The keyboard in these panes, and dragging a row.
 - Per-match "Show more context" chevrons in the Outgoing links pane.
 - A local-graph side pane (the [graph](/docs/app/graph/) has a local mode of its own).
