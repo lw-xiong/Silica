@@ -10,7 +10,7 @@
 // root. Run it after `node build.mjs <site>` with site.json already patched to
 // the deployment's baseUrl and host.
 
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.argv[2] || 'dist/silica';
@@ -31,15 +31,29 @@ const rewrite = (s) => s
   .replace(/"u":"\/(?!Silica\/)/g, `"u":"${BASE}`);
 
 let files = 0;
+const missing = [];
 for (const f of walk(ROOT)) {
   const isPage = f.endsWith('.html');
   const isIndex = ['sitemap.xml', 'robots.txt', 'search-index.json'].includes(path.basename(f));
   if (!isPage && !isIndex) continue;
   const before = readFileSync(f, 'utf8');
   const after = rewrite(before);
+  // The builder's own link check walks hrefs; a deleted asset only shows up as
+  // a broken img at runtime, so verify every asset reference resolves on disk.
+  if (isPage) {
+    for (const m of after.matchAll(/(?:href|src)="\/Silica\/assets\/[^"]*"/g)) {
+      const ref = m[0].slice(m[0].indexOf('"') + 1, -1).slice(BASE.length);
+      if (!existsSync(path.join(ROOT, ref))) missing.push(`${f} -> ${ref}`);
+    }
+  }
   if (after !== before) {
     writeFileSync(f, after);
     files += 1;
   }
+}
+if (missing.length) {
+  console.error(`pages-prefix: ${missing.length} missing asset(s):`);
+  for (const m of missing) console.error(`  ${m}`);
+  process.exitCode = 1;
 }
 console.log(`pages-prefix: rewrote ${files} file(s) under ${BASE}`);
