@@ -5,7 +5,7 @@
   "baseUrl": "/",
   "description": "Silica is a native knowledge base written in Rust that opens Obsidian vaults unchanged — same folder, same configuration, same Markdown. Free software under the MIT license, and not affiliated with Obsidian.",
   "footer": "Silica is free software under the MIT license. An independent implementation, not affiliated with Obsidian.",
-  "mark": "/assets/logo.svg",
+  "mark": "/assets/logo.png",
   "cta": { "text": "Download", "url": "/download/" },
   "styles": ["/assets/silica.css"],
   "scripts": ["/assets/platform.js"],

@@ -136,11 +136,13 @@ written. Android and iOS deliberately match nothing, there is no build for eithe
 
 ## The marks
 
-`assets/logo.svg` is the full mark, `docs/img/silica_v3_fixed.svg` in this
-repository with Inkscape's editor state stripped. `assets/favicon.svg` is
-generated from the same file: its outline and six largest vesicles, flat
-`#E8590C` on the dark rounded square, because the full mark's gradients and
-all fourteen holes are mud at 16 px.
+`assets/logo.png` is the master itself — `crates/silica/assets/logo.png`,
+the crystal-in-ore mark the application is installed with, transparent
+background. The site ships that file rather than a redrawn copy, so the
+top-bar mark and the desktop icon are the same art. `assets/favicon.svg` is
+that raster wrapped in an SVG shell at 96 px, the way `tools/app-icons/cut.py`
+builds the hicolor scalable icon. Change the mark at its master and re-cut the
+app icons and this copy; never redraw it for one surface.
 
 ## Deploying
 

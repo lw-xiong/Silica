@@ -20,7 +20,8 @@ browse a vault, open it in Silica too. Anything the two apps disagree on here is
 
 ## Brand colors
 
-The logo (`bitmap.svg` at the repository root, a silica rock) is filled with the brand orange.
+The logo (`crates/silica/assets/logo.png`, a crystal in ore) is filled with the brand orange
+on its fissures and facets.
 Picked on 2026-10-17 for an ember look that holds on both base themes and stays apart from
 Obsidian's purple accent.
 

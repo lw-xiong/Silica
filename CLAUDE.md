@@ -35,7 +35,7 @@ crates/silica-bench     spike benchmarks: synthetic vault generator, index timer
 docs/silica             Obsidian vault: spec and design notes (dogfooded by Silica)
 docs/silica-demo        Obsidian vault: the geology field guide the README recordings are made on
 tools/demo-vault        the typst source of the PDF that vault embeds
-docs/img                brand art; silica_v3_fixed.svg is the logo every other copy is cut from
+docs/img                brand art; crates/silica/assets/logo.png is the logo master
 docs/img/app            README screenshots and recordings, made by tools/readme-recording over the control socket
 site                    silica.cc: the informational site and the manual (static, node)
 ```
@@ -78,9 +78,9 @@ cd site && npm run serve                  # the same, served on http://localhost
   observed behavior (list it in `docs/silica/Specification.md`).
 - `docs/silica/` is an Obsidian vault: write notes with wikilinks and frontmatter, and keep
   `.obsidian/` committed except `workspace.json`.
-- The logo lives in three places — `docs/img/silica_v3_fixed.svg` (the master), the app's
-  `crates/silica/assets/logo.svg` and the site's `site/sites/silica/assets/`. Change the master
-  and re-cut the copies; never edit one of the copies on its own.
+- The logo's master is `crates/silica/assets/logo.png`, the crystal-in-ore mark the
+  application itself uses. The site ships a copy at `site/sites/silica/assets/logo.png`.
+  Change the master and re-cut the copies; never edit one of the copies on its own.
 - The app icons are a fourth cut of that master, and `just icons` (`tools/app-icons/cut.py`) is
   the only thing that writes them: `crates/silica/resources/windows/silica.ico`, which
   `crates/silica/build.rs` embeds as resource 1 of `silica.exe`;

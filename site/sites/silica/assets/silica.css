@@ -5,8 +5,9 @@
 
    - Inter instead of Fira Sans, the same faces the application bundles
      (crates/silica/assets/fonts), so the manual and the app read as one thing.
-   - A near-black warm neutral ramp in place of the blue-grey one, and paper
-     rather than white in the light theme.
+   - A near-black cool mineral neutral ramp — the grey of a silicon surface —
+     in place of the blue-grey one, and quartz white rather than paper in the
+     light theme.
    - Chrome removed: cards lose their fill and their box and keep one hairline
      rule above them, section rules run the full width of the window, and radii
      drop to 3 px. Structure comes from the lines and the whitespace, not from
@@ -21,10 +22,9 @@
    The accent hues themselves are the ones fixed in the repository's vault
    (docs/silica/Silica.md, 2026-10-17) and are not changed here: #E8590C for
    the logo and large marks, #C2410C for text and links on light backgrounds,
-   #F2691F on the dark theme. Against the backgrounds below they measure 5.0:1
-   on the paper and 6.3:1 on the near-black — the dark theme gains over the
-   5.4:1 the vault records against the old #1e1e22, the light one gives up .2
-   of the 5.2:1 it has on pure white. Both clear AA for body text. */
+   #F2691F on the dark theme. Against the backgrounds below they measure
+   6.4:1 on the near-black and 5.0:1 on the quartz white; the muted greys
+   carry 6.3:1 and 5.8:1 on the same. Both clear AA for body text. */
 
 /* ---------- the faces ----------
    Subset to Latin plus the punctuation, arrows and marks the content uses, from
@@ -48,29 +48,30 @@
   --measure:70ch;
   --r:3px;
 
-  /* dark, the default: near-black with a warm cast rather than blue-grey */
-  --bg:#0b0b0c; --panel:#111112; --raise:#17171a; --border:#232327; --widget:#1a1a1d;
-  --text:#e7e5e2; --dim:#8b8984; --head:#faf9f7;
+  /* dark, the default: near-black with a cool mineral cast, the grey of a
+     silicon surface, rather than the blue-grey or a warm rock grey */
+  --bg:#0a0c0f; --panel:#101419; --raise:#161b22; --border:#232a33; --widget:#1a2029;
+  --text:#e8eaed; --dim:#8b939e; --head:#fafbfc;
   --shadow:0 18px 50px rgba(0,0,0,.55);
 
   --brand:#E8590C;
-  --accent:#F2691F; --accent-fg:#0b0b0c; --accent-soft:rgba(242,105,31,.13);
+  --accent:#F2691F; --accent-fg:#0a0c0f; --accent-soft:rgba(242,105,31,.13);
   /* --pop, orange in the shared sheet, is red here: it marks warnings, and
      beside an orange accent an orange warning stops reading as one. */
   --pop:#f2545b; --c-source:#d98324; --c-depth:#3fb27f;
 }
 :root[data-theme="light"] {
-  --bg:#fbfaf8; --panel:#fff; --raise:#f2f0ec; --border:#e5e2db; --widget:#f2f0ec;
-  --text:#1a1a1c; --dim:#6b6861; --head:#0c0c0d;
-  --shadow:0 18px 50px rgba(30,25,18,.10);
+  --bg:#fafbfd; --panel:#fff; --raise:#f1f4f8; --border:#e3e8ee; --widget:#eaeef4;
+  --text:#14181e; --dim:#5a6470; --head:#0c1015;
+  --shadow:0 18px 50px rgba(16,22,30,.10);
   --accent:#C2410C; --accent-fg:#fff; --accent-soft:rgba(194,65,12,.09);
   --pop:#c0392b; --c-source:#9a5a00; --c-depth:#157a52;
 }
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
-    --bg:#fbfaf8; --panel:#fff; --raise:#f2f0ec; --border:#e5e2db; --widget:#f2f0ec;
-    --text:#1a1a1c; --dim:#6b6861; --head:#0c0c0d;
-    --shadow:0 18px 50px rgba(30,25,18,.10);
+    --bg:#fafbfd; --panel:#fff; --raise:#f1f4f8; --border:#e3e8ee; --widget:#eaeef4;
+    --text:#14181e; --dim:#5a6470; --head:#0c1015;
+    --shadow:0 18px 50px rgba(16,22,30,.10);
     --accent:#C2410C; --accent-fg:#fff; --accent-soft:rgba(194,65,12,.09);
     --pop:#c0392b; --c-source:#9a5a00; --c-depth:#157a52;
   }

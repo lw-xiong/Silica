@@ -1,7 +1,7 @@
 # App icons
 
-The icon inside the executables, cut from `docs/img/silica_v3_fixed.svg` the way the three SVG
-copies of the logo are:
+The icon inside the executables, cut from `crates/silica/assets/logo.png`, the master the
+application and the site both use:
 
 ```
 just icons                                             # or, without just:
