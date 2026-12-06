@@ -74,6 +74,10 @@
           "url": "/docs/open-a-vault/"
         },
         {
+          "text": "The demo vault",
+          "url": "/docs/demo-vault/"
+        },
+        {
           "text": "Coming from Obsidian",
           "url": "/docs/from-obsidian/"
         }
