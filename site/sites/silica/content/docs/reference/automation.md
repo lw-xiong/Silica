@@ -21,22 +21,34 @@ and the reply carries the id you sent.
 {"id": 3, "method": "command", "params": {"id": "editor:save-file"}}
 ```
 
-| Method | What it does |
-|---|---|
-| `ping` | Liveness; reports the protocol and app version |
-| `protocol` | The machine-readable method table, with each parameter's type |
-| `state` | The whole shell as JSON — panes, focus, tabs, and the open note's text — so a caller reads structure instead of pixels |
-| `open` / `open_path` | Open a note by name, or a vault-relative path |
-| `set_mode` | Switch the open view (reading, source, graph, canvas, bases) |
-| `command` | Run a command by its Obsidian id |
-| `keys` / `type` | Send keystrokes; these take an optional `window` argument, so a floating window can be driven too |
-| `click` / `mouse` / `scroll` | Pointer input at exact coordinates |
-| `set_selection` / `scroll_to` / `focus` | Caret and viewport control |
-| `wait_loaded` / `wait_idle` | Block until the app has painted, so a script never reads a half-drawn state |
-| `graph_png` | The graph as an image |
-| `read_file` / `write_file` / `list_files` | Vault access, relative-path scoped |
-| `list_commands` | Every command the registry knows |
-| `notice_clear` / `quit` | Clear the notice line, or exit |
+| Method | Params | What it does |
+|---|---|---|
+| `ping` | — | Liveness; reports the protocol and app version |
+| `protocol` | — | The machine-readable method table, each param's name, type and help text |
+| `wait_loaded` | `timeout_ms` (int, default 10000) | Block until the vault has finished scanning and indexing, or answer `timed_out` |
+| `wait_idle` | `frames` (int, default 2) | Block until that many consecutive frames have no pending work |
+| `state` | `text` (bool, default false) | The whole shell as JSON — panes, focus, tabs, and the open note's text when asked |
+| `open` | `name` (string, required) | Open a link target: `Note`, `Note#Heading` or `Note#^block-id` |
+| `open_path` | `path` (string, required), `mode` (`reading`/`live`/`source`/`graph`) | Open a vault-relative path, in a chosen view |
+| `set_mode` | `mode` (string, required) | Switch the open view |
+| `command` | `id` (string, required) | Run a command by its Obsidian id |
+| `keys` | `keys` (string[], required), `window` | Send GPUI keystrokes; `window` targets the main window, `capture` or `dashboard` |
+| `type` | `text` (string, required), `window` | Insert text at the cursor |
+| `click` | `x`, `y` (number, required), `button`, `count`, `mods` (string[]), `window` | Pointer click in window-local logical pixels; `count: 2` is a double click |
+| `mouse` | `x`, `y` (number, required), `button`, `mods` | Move or hold a button at a position |
+| `scroll` | `x`, `y`, `dx`, `dy` (number, required), `unit` (`lines`/`pixels`) | Wheel or trackpad scroll |
+| `set_selection` | `start` (int, required), `end` | Select by byte offset into the note's UTF-8; `end` defaults to `start` |
+| `scroll_to` | `line` (int, required) | Scroll the editor so a zero-based line is in view |
+| `focus` | `set` (`workspace`/`editor`/`reading`/`graph`/`canvas`/`explorer`) | Report what is focused, or move focus; omit `set` to only report |
+| `window` | `activate` (bool), `width`, `height` | Raise the window for a screenshot, or resize it |
+| `graph_png` | — | The graph as an image |
+| `read_file` / `write_file` | `path` (string, required) | Vault access, relative-path scoped; anything outside the vault is refused |
+| `list_files` | `folder` | List a folder recursively; omit for the whole vault |
+| `list_commands` | — | Every command the registry knows |
+| `notice_clear` / `quit` | — | Clear the notice line, or exit |
+
+`protocol` returns this table as JSON — each method with its params, types and help text —
+so a client written against one version can read the next instead of hard-coding it.
 
 Two rules make it safe to script against: a request the app does not know fails with an
 error rather than doing nothing, and `state`'s keys are always present — `null` when there
