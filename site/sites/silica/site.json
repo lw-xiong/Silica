@@ -218,6 +218,10 @@
           "url": "/docs/reference/bases/"
         },
         {
+          "text": "Writing a native plugin",
+          "url": "/docs/reference/native-plugins/"
+        },
+        {
           "text": "Automation and plugins",
           "url": "/docs/reference/automation/"
         },

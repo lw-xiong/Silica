@@ -79,7 +79,8 @@ impl Plugin for AudioRecorder {
 A running command receives a `PluginContext`: the vault root, closures to read, write and
 append vault-relative files, list a folder, learn the open note, and a notice sink for a
 line of text the user should see. Commands reach the palette and the control socket
-exactly like the app's own, and their settings tab appears in Settings › Community plugins.
+exactly like the app's own — and Settings › Community plugins lists them, with the plugin
+labelled **Runs natively**.
 The bundled audio-recorder — the voice-note commands — is the reference implementation.
 
 Vault-only **compatibility** plugins, written in JavaScript against Obsidian's API, run in
@@ -88,5 +89,6 @@ reason. The tiers are on the [compatibility](/docs/reference/compatibility/) pag
 
 ## Next
 
+- [Writing a native plugin](/docs/reference/native-plugins/): the worked walkthrough.
 - [Settings](/docs/settings/): where plugins appear in the app.
 - [Commands and hotkeys](/docs/reference/commands/): the ids a `command` call names.
