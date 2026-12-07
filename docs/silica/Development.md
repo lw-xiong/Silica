@@ -4052,3 +4052,23 @@ offset, is what the app did before, and it crashed.
 Also fixed in passing: the site's Commands page counted **19** table
 commands where `TableCommand::from_id` offers **17**, recomputed from the
 data files. Bump 0.9.68.
+
+## Line-index clamps, 2026-12-07
+
+The text model answered a line index at or past the last line by indexing out of the line
+index, and an empty line range by subtracting one from zero. Both took the process with them,
+and both were reachable from the view: the line numbers a click or an arrow key produces come
+from shaped geometry, which a reload or an edit can leave naming a line the buffer no longer
+has, so the stale-layout case was not theoretical.
+
+`TextBuffer::line_range` now clamps its line to the last one, so `line_text` and `clamp_col`
+clamp it too — `clamp_col`'s whole job is clamping, and it clamped the column while panicking
+on the line. `line_offset` is the same rule for the byte offset the view builds from a line
+number, and the editor's click, arrow-key and fold paths go through it instead of indexing
+`line_starts` themselves. `format::paragraph_span` returns an empty span for an empty range and
+clamps a start past the last line, the guard its own `end` lookup already had.
+
+`crates/silica-text/tests/line_bounds.rs` holds the two issues' reproducers as tests; each of
+them panicked on the unfixed code and passes now.
+
+Bump 0.9.69.

@@ -431,7 +431,7 @@ impl Editor {
         let col = self
             .buf
             .clamp_col(hit.line, hit.shaped.to_source(hit.display));
-        Some(self.buf.line_starts()[hit.line] + col)
+        Some(self.buf.line_offset(hit.line) + col)
     }
 
     /// The link under source byte `col` of `line`. With `rendered_only`,
