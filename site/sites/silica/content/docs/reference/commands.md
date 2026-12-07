@@ -21,7 +21,7 @@ Those four numbers are different things and the difference is the point:
 
 Some of the 292 are runnable only in the right place, which is also how Obsidian treats
 them: **74** need an editor on screen with the keyboard in it, so they leave the palette in
-a reading leaf, and the **19 table commands** that act on an existing table are offered
+a reading leaf, and the **17 table commands** that act on an existing table are offered
 only while the cursor is in one. `graph:open-local` is not offered with no file open. The palette, the hotkey and the
 control socket all ask the same question, so a command that is listed is a command that
 runs.
