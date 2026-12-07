@@ -929,12 +929,9 @@ impl Editor {
     /// Replaces the buffer after the file changed on disk, keeping the
     /// cursor and scroll position where they were (clamped to the new text).
     pub fn reload(&mut self, raw: String, cx: &mut Context<Self>) {
-        let (head, anchor) = (self.buf.head, self.buf.anchor);
         self.suggest = None;
         self.table_field = None;
         self.buf.load(&raw);
-        self.buf.head = self.buf.clamp_offset(head);
-        self.buf.anchor = self.buf.clamp_offset(anchor);
         self.scroll_line = self.scroll_line.min(self.line_count() - 1);
         self.request_parse(cx);
         cx.notify();

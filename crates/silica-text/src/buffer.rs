@@ -269,6 +269,12 @@ impl TextBuffer {
         self.disk = fingerprint(raw);
         self.history = History::default();
         self.rebuild_lines();
+        // ! The offsets were for the text that was here. The extra cursors
+        // ! are gone, but the primary's caret and anchor still point into
+        // ! the old bytes, and an edit at them slices a string they are
+        // ! past the end of.
+        self.head = self.clamp_offset(self.head);
+        self.anchor = self.clamp_offset(self.anchor);
     }
 
     /// The bytes to write back: the text with the file's original line
@@ -396,8 +402,23 @@ impl TextBuffer {
         col
     }
 
+    /// `offset` moved back to the character boundary at or before it, and
+    /// capped at the end of the text.
     pub fn clamp_offset(&self, offset: usize) -> usize {
         floor_char_boundary(&self.text, offset)
+    }
+
+    /// A caller's byte range clamped to this text: both ends through
+    /// [`TextBuffer::clamp_offset`], and a range that starts past its end
+    /// read as an empty one at its end — the same way `edit_all` floors a
+    /// range against the edit before it.
+    fn clamp_range(&self, range: Range<usize>) -> Range<usize> {
+        let mut start = self.clamp_offset(range.start);
+        let end = self.clamp_offset(range.end);
+        if start > end {
+            start = end;
+        }
+        start..end
     }
 
     /// One caret step back: the start of the grapheme cluster before
@@ -656,9 +677,11 @@ impl TextBuffer {
 
     /// Replaces `range` with `insert` at the primary cursor, records it for
     /// undo and moves the cursor after the insertion; other cursors keep
-    /// their place in the text.
+    /// their place in the text. A range past the text or back to front is
+    /// clamped by [`TextBuffer::clamp_range`] rather than panicking.
     pub fn edit(&mut self, range: Range<usize>, insert: &str, kind: EditKind) {
         let before = self.cursors();
+        let range = self.clamp_range(range);
         let old = self.text[range.clone()].to_string();
         self.text.replace_range(range.clone(), insert);
         self.rebuild_lines();
@@ -686,6 +709,9 @@ impl TextBuffer {
     pub fn edit_all(&mut self, mut edits: Vec<(Range<usize>, String)>, kind: EditKind) -> bool {
         let cursors = self.cursors();
         debug_assert_eq!(edits.len(), cursors.sels.len());
+        for (range, _) in &mut edits {
+            *range = self.clamp_range(range.clone());
+        }
         let mut floor = 0;
         for (range, _) in &mut edits {
             range.start = range.start.max(floor).min(range.end);
@@ -880,7 +906,8 @@ impl TextBuffer {
     }
 
     /// The text and history part of every multi-cursor edit: `after` is in
-    /// post-edit coordinates.
+    /// post-edit coordinates. Every range is clamped to the text first, so
+    /// an out-of-range or reversed one is corrected instead of panicking.
     pub fn apply_edits(
         &mut self,
         mut edits: Vec<(Range<usize>, String)>,
@@ -888,6 +915,9 @@ impl TextBuffer {
         kind: EditKind,
     ) {
         let before = self.cursors();
+        for (range, _) in &mut edits {
+            *range = self.clamp_range(range.clone());
+        }
         // * The planted closers move with the text; one inside a replaced
         // * range is gone.
         self.planted = self
@@ -1521,6 +1551,99 @@ pub fn char_class(c: char) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A note that shrank while it was open: the reload keeps a selection
+    /// the old, longer text had, and the next keystroke slices past the end
+    /// of the new one. The caret and anchor come back inside the text.
+    #[test]
+    fn load_clamps_a_stale_selection_past_the_end() {
+        let mut b = TextBuffer::new();
+        b.load("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"); // 33 bytes
+        b.set_cursor(30, None);
+        assert_eq!(b.len(), 33);
+        assert_eq!(b.selection(), 30..30);
+        b.load("short\n"); // 6 bytes: the caret is still at 30
+        assert_eq!(b.selection(), 6..6);
+        assert_eq!(b.cursor().line, 1);
+        assert_eq!(b.cursor().col, 0);
+        // ! Without the clamp this inserts at byte 30 of a 6-byte string.
+        b.insert_all("x", EditKind::Typing);
+        assert_eq!(b.text(), "short\nx");
+    }
+
+    /// A selection with both ends past the new text collapses to its end,
+    /// and one that still fits is left exactly where it was.
+    #[test]
+    fn load_clamps_a_selection_and_leaves_a_live_one_alone() {
+        let mut b = TextBuffer::from_file("alpha beta gamma\n");
+        b.set_cursor(20, Some(6));
+        b.load("al\n");
+        assert_eq!(b.selection(), 3..3);
+        assert_eq!(b.cursor().line, 1);
+        assert_eq!(b.cursor().col, 0);
+
+        let mut b = TextBuffer::from_file("alpha beta gamma\n");
+        b.set_cursor(6, Some(2));
+        b.load("alpha beta gamma delta\n");
+        assert_eq!(b.selection(), 2..6);
+    }
+
+    #[test]
+    fn edit_clamps_a_range_past_the_end() {
+        let mut b = TextBuffer::from_file("abc");
+        b.edit(2..99, "z", EditKind::Typing);
+        assert_eq!(b.text(), "abz");
+    }
+
+    // ! The range under test is deliberately back to front, which the
+    // ! default-deny lint reads as a typo.
+    #[allow(clippy::reversed_empty_ranges)]
+    #[test]
+    fn edit_clamps_a_reversed_range() {
+        let mut b = TextBuffer::from_file("abc");
+        b.edit(3..1, "z", EditKind::Typing);
+        assert_eq!(b.text(), "azbc");
+    }
+
+    #[test]
+    fn edit_clamps_to_a_character_boundary() {
+        // ! 'é' is two bytes, so byte 2 is inside it and floors back to 1.
+        let mut b = TextBuffer::from_file("héllo");
+        b.edit(2..99, "z", EditKind::Typing);
+        assert_eq!(b.text(), "hz");
+    }
+
+    #[test]
+    fn apply_edits_clamps_a_range_past_the_end() {
+        let mut b = TextBuffer::from_file("abc");
+        b.apply_edits(
+            vec![(100..200, "q".into())],
+            Cursors::at(1),
+            EditKind::Typing,
+        );
+        assert_eq!(b.text(), "abcq");
+        assert_eq!(b.cursor().line, 0);
+        assert_eq!(b.cursor().col, 1);
+    }
+
+    #[test]
+    fn edit_many_clamps_a_range_past_the_end() {
+        let mut b = TextBuffer::from_file("abc");
+        assert!(b.edit_many(vec![(10..20, "z".into())], 99, None));
+        assert_eq!(b.text(), "abcz");
+        assert_eq!(b.cursor().line, 0);
+        assert_eq!(b.cursor().col, 4);
+    }
+
+    /// The `range` closure a delete passes is as untrusted as any other
+    /// caller's range, and `delete_all` is the reachable one.
+    #[test]
+    fn delete_all_clamps_a_range_past_the_end() {
+        let mut b = TextBuffer::from_file("abc");
+        b.set_cursor(3, None);
+        assert!(!b.delete_all(|_, at| at..99, EditKind::Delete));
+        assert_eq!(b.text(), "abc");
+    }
 
     #[test]
     fn toggle_case_flips_letters_and_leaves_the_rest_alone() {
