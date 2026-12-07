@@ -633,7 +633,16 @@ impl SearchPane {
             cx.notify();
             return;
         }
-        let tree = parse(&query);
+        let tree = match parse(&query) {
+            Ok(t) => t,
+            Err(e) => {
+                self.error = Some(e.to_string().into());
+                self.results.clear();
+                self.replace_rows();
+                cx.notify();
+                return;
+            }
+        };
         let tree = if self.matching_case {
             Query::CaseSensitive(Box::new(tree))
         } else {
@@ -1500,7 +1509,11 @@ impl SearchPane {
         if query.is_empty() {
             return None;
         }
-        let tree = parse(&query);
+        let tree = match parse(&query) {
+            Ok(t) => t,
+            // * Past the nesting budget there is no tree to explain.
+            Err(_) => return None,
+        };
         let tree = if self.matching_case {
             Query::CaseSensitive(Box::new(tree))
         } else {
@@ -2216,7 +2229,7 @@ pub fn copy_text(
 }
 
 pub fn regex_for_query(query_str: &str, case_sensitive: bool) -> Option<regex::Regex> {
-    let q = silica_search::parse(query_str);
+    let q = silica_search::parse(query_str).ok()?;
     find_regex_in_query(&q, case_sensitive)
 }
 
@@ -2688,7 +2701,7 @@ mod tests {
     /// The result paths of one search, sorted; `run_search` already
     /// returns them in collation order.
     fn search_paths(state: &VaultState, query: &str, match_case: bool) -> Vec<String> {
-        let mut tree = parse(query);
+        let mut tree = parse(query).expect("inside the depth budget");
         if match_case {
             tree = Query::CaseSensitive(Box::new(tree));
         }

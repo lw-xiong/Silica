@@ -6,7 +6,7 @@
 //! (`line:`, `section:`, `block:`, `task:`) evaluate their sub-query against
 //! each candidate range of the content and succeed if any range matches.
 
-use crate::query::{Compare, Field, Query};
+use crate::query::{Compare, Field, Query, QueryError};
 use regex::{Regex, RegexBuilder};
 use std::collections::HashMap;
 use std::ops::Range;
@@ -16,17 +16,26 @@ use crate::normalize::{normalize, NormText};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SearchError {
     Regex(String),
+    /// The query nests past `query::MAX_DEPTH`.
+    Query(QueryError),
 }
 
 impl std::fmt::Display for SearchError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             SearchError::Regex(e) => write!(f, "invalid regex: {e}"),
+            SearchError::Query(e) => write!(f, "{e}"),
         }
     }
 }
 
 impl std::error::Error for SearchError {}
+
+impl From<QueryError> for SearchError {
+    fn from(e: QueryError) -> Self {
+        SearchError::Query(e)
+    }
+}
 
 /// A task list item line inside a file.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -135,7 +144,7 @@ enum Node {
 impl Search {
     /// Parses and compiles `input`.
     pub fn new(input: &str) -> Result<Search, SearchError> {
-        Search::from_query(crate::query::parse(input))
+        Search::from_query(crate::query::parse(input)?)
     }
 
     pub fn from_query(query: Query) -> Result<Search, SearchError> {

@@ -4072,3 +4072,22 @@ clamps a start past the last line, the guard its own `end` lookup already had.
 them panicked on the unfixed code and passes now.
 
 Bump 0.9.69.
+
+## Search query nesting budget, 2026-12-07
+
+`silica-search`'s query parser walked the grammar with no depth bound, so a query of a few
+thousand nested groups, negations, property values or field prefixes overflowed the stack and
+aborted the process — uncatchable, not a panic. A pasted search, a bookmarked search or a
+`query` code block carrying such a string killed the app with no recoverable error.
+
+The grammar now carries a nesting budget. `query::MAX_DEPTH` is 64: one grammar level walks
+`primary` → `or` → `and` → `unary`, a handful of frames, so 64 levels is a few hundred frames
+— nothing beside the smallest thread stack a search runs on, and far deeper than any query a
+person types (the Markdown block parser caps open containers at 32 for the same reason). A
+group, a `-`, a `[name:` value and a field prefix each cost one level, and past the budget
+`query::parse` returns `QueryError` instead of a tree. `parse` keeps reading half-typed input
+as far as it goes: the only failure is the depth.
+
+The bound covers the tree the parser builds, and with it the two other recursions over the
+same shape: `Query::explain` walks the tree and `Query`'s own `Drop` unwinds the Box children,
+neither of which can now go deeper than the parse did. Bump 0.9.70.
