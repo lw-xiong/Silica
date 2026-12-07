@@ -1078,7 +1078,13 @@ impl TextBuffer {
         } else {
             EditKind::Other
         };
-        self.delete_all(|buf, at| buf.prev_char_boundary(at)..at, kind)
+        self.delete_all(
+            |buf, at| {
+                let at = ceil_grapheme_boundary(buf.text(), at);
+                buf.prev_char_boundary(at)..at
+            },
+            kind,
+        )
     }
 
     /// Delete: the selection at every cursor, or the character after a
@@ -1549,6 +1555,26 @@ pub fn next_grapheme_boundary(text: &str, at: usize) -> usize {
     let at = floor_char_boundary(text, at);
     let mut cursor = GraphemeCursor::new(at, text.len(), true);
     cursor.next_boundary(text, 0).ok().flatten().unwrap_or(at)
+}
+
+/// `at`, moved up to the grapheme-cluster boundary at or after it: a
+/// caret inside a cluster snaps to that cluster's end. Every range a
+/// caret offset builds must begin and end on a cluster edge —
+/// `prev_grapheme_boundary` covers the other direction — because a
+/// half-cluster range either panics inside the slice or orphans a
+/// joiner in the note.
+pub fn ceil_grapheme_boundary(text: &str, at: usize) -> usize {
+    let at = at.min(text.len());
+    let floored = floor_char_boundary(text, at);
+    let mut cursor = GraphemeCursor::new(floored, text.len(), true);
+    // ! The whole text is in hand, so the chunked-scan errors cannot
+    // ! happen, and any error can only mean `at` is past the end.
+    // ! Only a position on a char boundary can be asked whether it is a
+    // ! cluster edge, so a mid-character offset always steps up.
+    if floored == at && cursor.is_boundary(text, 0).unwrap_or(false) {
+        return at;
+    }
+    next_grapheme_boundary(text, floored)
 }
 
 /// `at`, moved back to the character boundary at or before it.
@@ -2326,5 +2352,21 @@ mod tests {
         assert_eq!(empty.word_at(1), 0..0);
         assert_eq!(empty.word_left(1), 0);
         assert_eq!(empty.word_right(1), 0);
+    }
+
+    /// A caret that falls inside a cluster takes the whole cluster on
+    /// Backspace instead of tearing a multi-byte grapheme apart.
+    #[test]
+    fn backspace_from_inside_a_cluster_takes_the_whole_cluster() {
+        let family = "\u{1F468}\u{200D}\u{1F469}b";
+        for at in 1..=10 {
+            let mut buf = TextBuffer::from_file(family);
+            // `set_cursor` clamps to a char boundary, so the mid-cluster
+            // offset is placed the way an unclamped caller leaves one.
+            buf.head = at;
+            buf.anchor = at;
+            assert!(buf.backspace(), "caret at {at}");
+            assert_eq!(buf.text(), "b", "caret at {at}");
+        }
     }
 }

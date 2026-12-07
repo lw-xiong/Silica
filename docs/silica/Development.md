@@ -4136,3 +4136,38 @@ how far an unmatched bracket scans.
 
 Bump 0.9.71.
 
+=======
+### Backspace inside a grapheme cluster, 2026-12-07
+
+`autopair::backspace_range` panicked on a caret offset that fell inside a
+multi-byte grapheme cluster: it floored the offset once, to find the start of
+the cluster before the caret, and then sliced with the raw offset on the next
+line. Every offset inside a ZWJ family, an accented letter or a flag pair
+aborted the process; the repainter caught it and the note's buffer was left
+holding the buffer it had.
+
+The rule now is one line at the top of every range that a caret offset builds:
+**a caret inside a cluster snaps to that cluster's end**. Floors to the
+cluster's *start* were the alternative and are wrong twice over — an offset in
+the first bytes of the cluster has nothing before it to delete, and an offset
+past the first code point of a flag or a joiner would delete only that code
+point and orphan the rest of the cluster in the note, which is exactly what
+the module's own rule ("a combining accent, a regional-indicator flag pair and
+a zero-width-joiner emoji are each one character to whoever typed them") says
+must never happen. Snapping up also keeps the closer-ahead lookahead honest:
+the slice after the caret starts at a real boundary, so a pair that straddles
+the caret still closes.
+
+`ceil_grapheme_boundary` in `buffer.rs` is the helper, beside its `prev` and
+`next` siblings: the offset clamped to the text, and when it is not already a
+cluster edge, the end of the cluster it sits in. Three call sites took it:
+`backspace_range`, `act` (which sliced the same way for its two lookaheads),
+and `TextBuffer::backspace` (the non-pairing path, which built
+`prev_char_boundary(at)..at` and left the range's end mid-cluster). The caret
+offsets the editor hands these come back floored to a *char* boundary, so the
+cluster-tearing half of the bug — a caret parked between the man and the
+joiner of a family, Backspace taking the man alone — was reachable without
+any panic at all.
+
+Bump 0.9.72.
+

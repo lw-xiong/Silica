@@ -12,7 +12,7 @@
 //! planted is skipped — which is the buffer's bookkeeping, not this
 //! module's.
 
-use crate::buffer::prev_grapheme_boundary;
+use crate::buffer::{ceil_grapheme_boundary, prev_grapheme_boundary};
 use std::ops::Range;
 
 /// Obsidian's two `app.json` auto-pair toggles. Both read back `true` on a
@@ -119,7 +119,7 @@ pub fn act(text: &str, sel: Range<usize>, typed: char, opts: Options, planted: b
             _ => Act::Insert,
         };
     }
-    let at = sel.start;
+    let at = ceil_grapheme_boundary(text, sel.start);
     let next = text[at..].chars().next();
     // * A closer typed over the one the editor planted steps past it; a
     // * planted one with no opener behind it is written again (`x|)` typed
@@ -167,6 +167,11 @@ fn closes(text: &str, at: usize, kind: Kind) -> bool {
 /// need not be one the editor inserted — a pasted `(|)` was observed to go
 /// the same way.
 pub fn backspace_range(text: &str, at: usize, opts: Options) -> Range<usize> {
+    // ! A caret inside a cluster snaps to that cluster's end before
+    // ! anything slices with it. Flooring it to the cluster's start
+    // ! instead would delete nothing at all or half a cluster, and leave
+    // ! an orphaned joiner in the note.
+    let at = ceil_grapheme_boundary(text, at);
     let start = prev_grapheme_boundary(text, at);
     if start == at {
         return at..at;
@@ -388,5 +393,67 @@ mod tests {
         assert_eq!(backspace_range("**", 1, off), 0..1);
         // ! `~ = $ %` never planted a closer, so they never take two.
         assert_eq!(backspace_range("~~", 1, Options::default()), 0..1);
+    }
+
+    /// A caret offset that falls inside a cluster is snapped to the
+    /// cluster's end, so one Backspace takes the whole cluster the caret
+    /// sits in rather than slicing a multi-byte grapheme apart.
+    #[test]
+    fn backspace_inside_a_multi_byte_cluster_takes_the_whole_cluster() {
+        let opts = Options::default();
+        // The man-woman ZWJ family is the cluster 0..11; the `b` is 11..12.
+        let family = "\u{1F468}\u{200D}\u{1F469}b";
+        for at in 1..=10 {
+            assert_eq!(
+                backspace_range(family, at, opts),
+                0..11,
+                "caret at {at}, inside the family"
+            );
+        }
+        // * Offsets outside the cluster keep the edges they had: byte 0
+        // * deletes nothing, 11 takes the family, 12 takes the `b`.
+        assert_eq!(backspace_range(family, 0, opts), 0..0, "before the text");
+        assert_eq!(backspace_range(family, 11, opts), 0..11, "after the family");
+        assert_eq!(backspace_range(family, 12, opts), 11..12, "before the b");
+        // * A combining accent and a flag pair are clusters too.
+        for (text, start, end) in [
+            // the accented `e` is 3..6
+            ("cafe\u{301}", 3usize, 6usize),
+            // the flag pair is 0..8
+            ("\u{1f1eb}\u{1f1f7}", 0, 8),
+        ] {
+            for at in (start + 1)..end {
+                assert_eq!(
+                    backspace_range(text, at, opts),
+                    start..end,
+                    "caret at {at}, inside the cluster"
+                );
+            }
+            assert_eq!(
+                backspace_range(text, end, opts),
+                start..end,
+                "after the cluster"
+            );
+            assert_eq!(
+                backspace_range(text, start, opts),
+                start.saturating_sub(1)..start,
+                "before the cluster"
+            );
+        }
+    }
+
+    /// Typing answers for the position the caret's cluster ends at, so a
+    /// caret inside a multi-byte cluster slices nothing either.
+    #[test]
+    fn typing_inside_a_multi_byte_cluster_does_not_slice_it() {
+        let family = "\u{1F468}\u{200D}\u{1F469}b";
+        for at in 0..=family.len() {
+            let _ = act_at(family, at, '(');
+            let _ = act_at(family, at, '"');
+        }
+        // ! A word character follows the family, so nothing pairs here.
+        for at in [5usize, 8, 11] {
+            assert_eq!(act_at(family, at, '('), Act::Insert, "caret at {at}");
+        }
     }
 }
