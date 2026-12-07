@@ -812,10 +812,11 @@ fn cmd_search(opts: &Opts) -> Result<(), String> {
         .map(|(_, text)| index_markdown(text))
         .collect();
 
-    // Build a term index from all notes for candidate pre-filtering.
+    // Build a term index from all notes (content and file names) for
+    // candidate pre-filtering.
     let mut term_index = silica_cache::index::TermIndex::new();
     for (path, text) in &sources {
-        term_index.insert(path, text);
+        term_index.insert_file(path, text);
     }
 
     println!(

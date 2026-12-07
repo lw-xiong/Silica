@@ -173,3 +173,45 @@ pub fn normalize(s: &str) -> (String, Vec<usize>) {
     }
     (out, sources)
 }
+
+/// Split `text` into the term index's basis: accents folded away,
+/// lowercased, alphanumeric runs of two characters or more. The search
+/// matcher runs on the same folded-and-lowercased basis, so a note's
+/// `café` and a query's `cafe` are one term. Runs shorter than two
+/// characters are dropped — a query term left with no run refuses the
+/// index (see `query::index_terms`), and a note's single letters never
+/// bloat it.
+pub fn terms(text: &str) -> Vec<String> {
+    let mut terms: Vec<String> = Vec::new();
+    let mut cur = String::new();
+    // shortcut: `fold` is the identity on ASCII, and vault notes are
+    // ASCII almost always, so only text that really holds non-ASCII
+    // characters pays the fold table. Vault open indexes every note
+    // through here.
+    let folded: Vec<char> = if text.is_ascii() {
+        text.chars().collect()
+    } else {
+        let mut out = Vec::new();
+        for ch in text.chars() {
+            out.extend(fold(ch).chars());
+        }
+        out
+    };
+    for folded in folded {
+        if folded.is_alphanumeric() {
+            for lower in folded.to_lowercase() {
+                cur.push(lower);
+            }
+        } else if !cur.is_empty() {
+            if cur.chars().count() >= 2 {
+                terms.push(std::mem::take(&mut cur));
+            } else {
+                cur.clear();
+            }
+        }
+    }
+    if cur.chars().count() >= 2 {
+        terms.push(cur);
+    }
+    terms
+}
