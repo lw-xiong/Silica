@@ -36,9 +36,8 @@ use gpui::{
 use serde_json::{json, Value};
 use silica_commands::{hotkey_label, keystroke, Command};
 use silica_formats::config::{
-    AppConfig, AppearanceConfig, CorePlugins, DailyNotesConfig, Hotkey, Hotkeys, NoteComposerConfig,
-    SwitcherConfig,
-    TemplatesConfig, CORE_PLUGINS, DAILY_NOTE_DEFAULT_FORMAT,
+    AppConfig, AppearanceConfig, CorePlugins, DailyNotesConfig, Hotkey, Hotkeys,
+    NoteComposerConfig, SwitcherConfig, TemplatesConfig, CORE_PLUGINS, DAILY_NOTE_DEFAULT_FORMAT,
 };
 use silica_plugins::Tier;
 use silica_search::fuzzy_match;
@@ -959,7 +958,9 @@ impl Flag {
             Flag::App(flag) => SettingChange::App(flag.toggled(&state.app())),
             Flag::Appearance(flag) => SettingChange::Appearance(flag.toggled(&state.appearance())),
             Flag::Switcher(flag) => SettingChange::Switcher(flag.toggled(&state.switcher())),
-            Flag::Composer(flag) => SettingChange::NoteComposer(flag.toggled(&state.note_composer())),
+            Flag::Composer(flag) => {
+                SettingChange::NoteComposer(flag.toggled(&state.note_composer()))
+            }
             Flag::CorePlugin(id, _) => SettingChange::CorePlugins(toggled_core_plugin(
                 state.core_plugins().as_ref(),
                 id,
@@ -1341,7 +1342,12 @@ fn switcher_toggle(name: &str, desc: &str, switcher: &SwitcherConfig, flag: Swit
 }
 
 fn composer_toggle(name: &str, desc: &str, state: &VaultState, flag: ComposerFlag) -> Item {
-    toggle(name, desc, flag.is_on(&state.note_composer()), Flag::Composer(flag))
+    toggle(
+        name,
+        desc,
+        flag.is_on(&state.note_composer()),
+        Flag::Composer(flag),
+    )
 }
 
 /// "Language": `app.json`'s `locale`, read by [`crate::i18n`] at startup and

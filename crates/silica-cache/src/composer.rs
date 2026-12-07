@@ -558,10 +558,7 @@ mod tests {
             Placement::Append,
             &o,
         );
-        assert_eq!(
-            plan.target_text,
-            "T:tpl-split|tpl-new|2026|PICK ME|END\n"
-        );
+        assert_eq!(plan.target_text, "T:tpl-split|tpl-new|2026|PICK ME|END\n");
     }
 
     #[test]

@@ -3988,3 +3988,14 @@ term the vault does not hold. Index build for 20k notes is 2.15 s, ASCII notes t
 split that skips the fold table.
 
 Bump 0.9.65.
+
+## fmt guard, 2026-12-07
+
+`cargo fmt --all --check` failed on a clean checkout of main: 19 unformatted constructs across 7
+files (editor.rs, settings.rs, site.rs, workspace/files.rs, workspace.rs, silica-cache's
+composer.rs, silica-vault's lib.rs), trailing whitespace and trailing blank lines in site.rs
+included. `cargo fmt --all` is applied here, so the tree is rustfmt-clean under edition 2021
+again, and `.github/workflows/ci.yml` gains a `fmt` job running `cargo fmt --all --check` — the
+workflow had no formatting gate at all, which is why the drift is invisible in CI. The justfile
+gains `fmt-check` for the same command by hand. `cargo clippy --workspace --all-targets --
+-D warnings` clean, all suites green. Bump 0.9.66.

@@ -14,8 +14,7 @@ use silica_formats::bookmarks::Bookmarks;
 use silica_formats::config::{
     AppConfig, AppearanceConfig, CommandPaletteConfig, CommunityPlugins, CorePlugins,
     DailyNotesConfig, GraphConfig, Hotkeys, NoteComposerConfig, PluginManifest, PropertyTypes,
-    SwitcherConfig,
-    TemplatesConfig, DEFAULT_CONFIG_DIR,
+    SwitcherConfig, TemplatesConfig, DEFAULT_CONFIG_DIR,
 };
 use silica_formats::FileKind;
 use std::ffi::OsStr;

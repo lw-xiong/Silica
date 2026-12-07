@@ -1440,17 +1440,10 @@ replaced with a link to it."
             second: chrono::Timelike::second(&naive),
         };
         let composer = state.note_composer();
-        let template = composer
-            .template
-            .as_deref()
-            .map(|tpl| (tpl, stamp));
+        let template = composer.template.as_deref().map(|tpl| (tpl, stamp));
         let format = LinkFormat::from_config(state.app().new_link_format.as_deref());
-        let link = silica_cache::links::link_path(
-            &state.vault().link_resolver(),
-            &path,
-            source,
-            format,
-        );
+        let link =
+            silica_cache::links::link_path(&state.vault().link_resolver(), &path, source, format);
         let plan = plan_extract(
             source,
             &text,
@@ -1471,7 +1464,9 @@ replaced with a link to it."
         state.create_note(&path, &plan.target_text)?;
         let stem = basename(&path).trim_end_matches(".md").to_string();
         let editor = self.editor.clone();
-        editor.update(cx, |e, cx| e.replace_lines(start, end, &plan.replacement, window, cx));
+        editor.update(cx, |e, cx| {
+            e.replace_lines(start, end, &plan.replacement, window, cx)
+        });
         self.open_file(path, None, cx);
         Ok(format!("Extracted \"{heading}\" to {stem}"))
     }
@@ -1567,11 +1562,12 @@ link to it is rewritten. The current note is deleted."
         // * The link rewrites are planned against the pre-merge index, so a
         //   failure leaves the vault consistent: every note still resolves
         //   as it did.
-        let rewrites = state
-            .cache()
-            .plan_merge_rewrites(source, &target, state.link_format(), &|p| {
-                state.texts().get(p).map(|t| t.to_string())
-            });
+        let rewrites =
+            state
+                .cache()
+                .plan_merge_rewrites(source, &target, state.link_format(), &|p| {
+                    state.texts().get(p).map(|t| t.to_string())
+                });
         // * The merge goes through the composer core: one frontmatter at
         //   the top, bodies joined by the joint rule, the source wrapped in
         //   the template when one is set. `rewrites` feeds `plan_merge`,
@@ -1588,10 +1584,7 @@ link to it is rewritten. The current note is deleted."
             second: chrono::Timelike::second(&naive),
         };
         let composer = state.note_composer();
-        let template = composer
-            .template
-            .as_deref()
-            .map(|tpl| (tpl, stamp));
+        let template = composer.template.as_deref().map(|tpl| (tpl, stamp));
         let merged = plan_merge(
             source,
             &source_text,

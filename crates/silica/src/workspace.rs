@@ -95,8 +95,7 @@ use silica_formats::bookmarks::{Bookmark, Bookmarks};
 use silica_formats::config::{
     self as config, AppConfig, AppearanceConfig, CommandPaletteConfig, CorePlugins,
     DailyNotesConfig, Hotkeys, NoteComposerConfig, PropertyTypes, SwitcherConfig, TemplatesConfig,
-    ZkPrefixerConfig,
-    CORE_PLUGINS, ZK_PREFIXER_DEFAULT_FORMAT,
+    ZkPrefixerConfig, CORE_PLUGINS, ZK_PREFIXER_DEFAULT_FORMAT,
 };
 use silica_formats::properties::{Change, PropertiesInDocument};
 use silica_formats::{validate_renamed_file, FileKind};
@@ -1200,7 +1199,10 @@ impl VaultState {
             SettingChange::NoteComposer(config) => {
                 let config = config.clone().with_defaults();
                 self.write_config("note-composer.json", &config)?;
-                *self.note_composer.write().unwrap_or_else(|e| e.into_inner()) = config;
+                *self
+                    .note_composer
+                    .write()
+                    .unwrap_or_else(|e| e.into_inner()) = config;
             }
             SettingChange::Hotkeys(overrides) => {
                 // * Whole, not merged: an entry taken out is a command back
