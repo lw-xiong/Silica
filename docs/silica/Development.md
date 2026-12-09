@@ -3999,3 +3999,34 @@ again, and `.github/workflows/ci.yml` gains a `fmt` job running `cargo fmt --all
 workflow had no formatting gate at all, which is why the drift is invisible in CI. The justfile
 gains `fmt-check` for the same command by hand. `cargo clippy --workspace --all-targets --
 -D warnings` clean, all suites green. Bump 0.9.66.
+
+## Buffer clamps its selections and ranges, 2026-12-07
+
+Two panics with one root cause: `TextBuffer` handed a caller's byte
+offsets straight to `String` slicing, and neither the caret nor a range
+was ever brought back inside the text.
+
+`load` replaced the text and left `head` and `anchor` pointing into the
+bytes that were there, so a note that shrank while it was open — the
+vault watcher's reload — left a selection past the end, and the next
+keystroke panicked in `apply_edits`. It also reported a cursor with a
+line and column the new text does not have. `load` now runs both ends
+through `clamp_offset`, which floors to a character boundary and caps at
+the text's length; a caret beyond the last byte becomes the end. The
+editor's reload had been doing this by hand after the fact, and no
+longer needs to.
+
+`edit`, `edit_all`, `apply_edits` (and with them `edit_many`,
+`delete_all` and `insert_all`) now clamp a caller's range with a new
+`clamp_range` before any slicing: both ends through `clamp_offset`, and
+a range that starts past its end read as an empty one at its end, which
+is the way `edit_all` already floored one range against the one before
+it. `toggle_case` and `clamp_offset` set the precedent. The command
+paths all pass ranges derived from clamped cursors, so a valid range is
+unchanged byte for byte; only the offsets no offset should have
+produced are corrected.
+
+Undo history is untouched by this: `load` still drops it whole, and
+every recorded edit stores the clamped range it actually applied.
+
+Bump 0.9.67.
