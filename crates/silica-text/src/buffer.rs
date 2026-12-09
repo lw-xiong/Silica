@@ -369,8 +369,14 @@ impl TextBuffer {
     }
 
     /// The line's bytes without its newline.
+    ///
+    /// A `line` at or past [`TextBuffer::line_count`] reads as the last
+    /// line: the view hands us line numbers from shaped geometry, which a
+    /// reload or an edit can leave naming a line this buffer no longer
+    /// has, and a lookup that panics there takes the app with it.
     pub fn line_range(&self, line: usize) -> Range<usize> {
-        let start = self.line_starts[line];
+        let line = line.min(self.line_count().saturating_sub(1));
+        let start = self.line_starts.get(line).copied().unwrap_or(0);
         let end = match self.line_starts.get(line + 1) {
             Some(next) => next - 1,
             None => self.text.len(),
@@ -380,6 +386,15 @@ impl TextBuffer {
 
     pub fn line_text(&self, line: usize) -> &str {
         &self.text[self.line_range(line)]
+    }
+
+    /// The byte offset where `line` starts, with `line` clamped the way
+    /// [`TextBuffer::line_range`] clamps it. A line number measured by an
+    /// earlier layout can name a line this buffer no longer has, and every
+    /// caller that builds an offset from one of those would otherwise index
+    /// straight out of the line index.
+    pub fn line_offset(&self, line: usize) -> usize {
+        self.line_range(line).start
     }
 
     pub fn cursor_at(&self, offset: usize) -> Cursor {
@@ -1675,6 +1690,18 @@ mod tests {
         let mut buf = TextBuffer::from_file("hi\n");
         buf.toggle_case(1..1);
         assert_eq!(buf.line_text(0), "hi");
+    }
+
+    /// A line number from an older layout must not index out of the line
+    /// index: `line_offset` clamps the way `line_range` does.
+    #[test]
+    fn line_offset_clamps_a_line_past_the_end() {
+        let buf = TextBuffer::from_file("a\nb\n");
+        assert_eq!(buf.line_offset(99), buf.line_range(99).start);
+        assert!(buf.line_offset(99) <= buf.len());
+        assert_eq!(buf.line_offset(1), 2);
+        let empty = TextBuffer::new();
+        assert_eq!(empty.line_offset(5), 0);
     }
 
     #[test]

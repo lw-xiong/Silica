@@ -164,7 +164,7 @@ impl Editor {
         let target = if line == c.line && row == start_row {
             // * Nowhere to go: the first row goes to the start, the last to the end.
             if delta < 0 {
-                self.buf.line_starts()[line]
+                self.buf.line_offset(line)
             } else {
                 self.buf.line_range(line).end
             }
@@ -178,7 +178,7 @@ impl Editor {
                 }
             };
             let col = self.buf.clamp_col(line, shaped.index_at(goal, row));
-            self.buf.line_starts()[line] + col
+            self.buf.line_offset(line) + col
         };
         (target, Some(f32::from(goal)))
     }

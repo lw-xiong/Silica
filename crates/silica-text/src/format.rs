@@ -687,8 +687,13 @@ pub fn line_prefix_plan(
 /// it, so the deletion does not leave a trailing blank line.
 pub fn paragraph_span(text: &str, line_starts: &[usize], lines: Range<usize>) -> Range<usize> {
     let blank = |l: usize| line_text(text, line_starts, l).trim().is_empty();
-    let mut first = lines.start;
-    let mut last = lines.end - 1;
+    if lines.is_empty() {
+        // * No lines selected: no paragraph to span, and the `lines.end - 1`
+        //   below would underflow.
+        return 0..0;
+    }
+    let mut last = (lines.end - 1).min(line_starts.len().saturating_sub(1));
+    let mut first = lines.start.min(last);
     if !blank(first) {
         while first > 0 && !blank(first - 1) {
             first -= 1;
