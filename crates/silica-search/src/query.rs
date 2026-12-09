@@ -20,10 +20,38 @@
 //! dangling `AND` and an unclosed trailing `(` make the whole query match
 //! nothing. Both of those parse to a group with no term — `Query::All(vec![])`
 //! — which never matches, and is kept rather than flattened away.
+//!
+//! The grammar carries a nesting budget, [`MAX_DEPTH`]: a query nested past
+//! it is a parse error, never a stack overflow. The parser, `Query::explain`
+//! and `Query`'s own `Drop` all recurse over the same nesting, and unbounded
+//! input overflowed the stack — an abort no `catch_unwind` can catch. No
+//! hand-written query nests anywhere near the budget.
 
 use std::fmt::Write;
 
 use crate::normalize::terms;
+
+/// The nesting budget for one query. A group, a `-`, a `[name:` value and a
+/// field prefix each cost one level; past it [`parse`] returns [`QueryError`].
+///
+/// Why 64: one grammar level walks `primary` → `or` → `and` → `unary`, a
+/// handful of frames, so 64 levels is a few hundred frames — nothing beside
+/// the smallest thread stack a search runs on. It is also far deeper than
+/// any query a person types (the Markdown block parser caps open containers
+/// at 32 for the same reason), so the budget never refuses a real query.
+pub const MAX_DEPTH: usize = 64;
+
+/// The query nests past [`MAX_DEPTH`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct QueryError;
+
+impl std::fmt::Display for QueryError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "query nesting exceeds the depth budget of {MAX_DEPTH}")
+    }
+}
+
+impl std::error::Error for QueryError {}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Field {
@@ -211,22 +239,25 @@ impl Query {
     }
 }
 
-/// Parses a query string. Never fails: unbalanced input is read as far as it
-/// goes, as Obsidian does while the user is still typing.
-pub fn parse(input: &str) -> Query {
+/// Parses a query string. Unbalanced input is read as far as it goes, as
+/// Obsidian does while the user is still typing; the only failure is a query
+/// nested past [`MAX_DEPTH`], which comes back as [`QueryError`] rather than
+/// overflowing the stack.
+pub fn parse(input: &str) -> Result<Query, QueryError> {
     let mut p = Parser {
         chars: input.chars().collect(),
         pos: 0,
+        depth: 0,
     };
-    let q = p.or(None);
+    let q = p.or(None)?;
     p.skip_ws();
     if p.pos < p.chars.len() {
         // * Stray closing parens or brackets: skip and keep parsing.
         p.pos += 1;
-        let rest = p.or(None);
-        return simplify(Query::All(vec![q, rest]));
+        let rest = p.or(None)?;
+        return Ok(simplify(Query::All(vec![q, rest])));
     }
-    simplify(q)
+    Ok(simplify(q))
 }
 
 /// Flattens single-child groups and nested `All`/`Any` of the same kind.
@@ -275,9 +306,28 @@ fn simplify(q: Query) -> Query {
 struct Parser {
     chars: Vec<char>,
     pos: usize,
+    /// Grammar nesting currently open, capped by [`MAX_DEPTH`].
+    depth: usize,
 }
 
 impl Parser {
+    /// Enters one grammar level, refusing past [`MAX_DEPTH`]. Every recursive
+    /// edge passes through here — `primary` covers a group, a `[name:` value
+    /// and a field prefix, and the `-` arm of `unary` covers the chain that
+    /// never re-enters `primary` — so the parsed tree, its `explain` output
+    /// and its recursive `Drop` all stay inside the stack.
+    fn enter(&mut self) -> Result<(), QueryError> {
+        self.depth += 1;
+        if self.depth > MAX_DEPTH {
+            return Err(QueryError);
+        }
+        Ok(())
+    }
+
+    fn exit(&mut self) {
+        self.depth -= 1;
+    }
+
     fn peek(&self) -> Option<char> {
         self.chars.get(self.pos).copied()
     }
@@ -342,25 +392,25 @@ impl Parser {
         }
     }
 
-    fn or(&mut self, close: Option<char>) -> Query {
-        let mut branches = vec![self.and(close)];
+    fn or(&mut self, close: Option<char>) -> Result<Query, QueryError> {
+        let mut branches = vec![self.and(close)?];
         loop {
             self.skip_ws();
             if self.at_or() {
                 self.pos += 2;
-                branches.push(self.and(close));
+                branches.push(self.and(close)?);
             } else {
                 break;
             }
         }
-        if branches.len() == 1 {
+        Ok(if branches.len() == 1 {
             branches.pop().unwrap()
         } else {
             Query::Any(branches)
-        }
+        })
     }
 
-    fn and(&mut self, close: Option<char>) -> Query {
+    fn and(&mut self, close: Option<char>) -> Result<Query, QueryError> {
         let mut terms = Vec::new();
         loop {
             self.skip_ws();
@@ -378,15 +428,15 @@ impl Parser {
                 terms.push(Query::All(Vec::new()));
                 continue;
             }
-            match self.unary(close) {
+            match self.unary(close)? {
                 Some(t) => terms.push(t),
                 None => break,
             }
         }
-        Query::All(terms)
+        Ok(Query::All(terms))
     }
 
-    fn unary(&mut self, close: Option<char>) -> Option<Query> {
+    fn unary(&mut self, close: Option<char>) -> Result<Option<Query>, QueryError> {
         if self.peek() == Some('-') {
             if self.nothing_follows(1, close) {
                 // * A dangling `-`: Obsidian matches `foo -` exactly as `foo`,
@@ -396,26 +446,33 @@ impl Parser {
                 // * terminator, so `parse` does not take it for stray input.
                 self.pos += 1;
                 self.skip_ws();
-                return None;
+                return Ok(None);
             }
             self.pos += 1;
-            return match self.unary(close) {
+            self.enter()?;
+            let inner = self.unary(close);
+            self.exit();
+            return Ok(match inner? {
                 Some(q) => Some(Query::Not(Box::new(q))),
                 None => Some(Query::Text("-".into())),
-            };
+            });
         }
         self.primary(close)
     }
 
-    fn primary(&mut self, close: Option<char>) -> Option<Query> {
-        match self.peek()? {
+    fn primary(&mut self, close: Option<char>) -> Result<Option<Query>, QueryError> {
+        let Some(c) = self.peek() else {
+            return Ok(None);
+        };
+        self.enter()?;
+        let out = match c {
             '(' => {
                 self.pos += 1;
                 let q = self.or(Some(')'));
                 if self.peek() == Some(')') {
                     self.pos += 1;
                 }
-                Some(q)
+                Some(q?)
             }
             '"' => {
                 self.pos += 1;
@@ -455,10 +512,12 @@ impl Parser {
             }
             '[' => {
                 self.pos += 1;
-                Some(self.property())
+                Some(self.property()?)
             }
-            _ => self.word(close),
-        }
+            _ => self.word(close)?,
+        };
+        self.exit();
+        Ok(out)
     }
 
     /// Reads to the closing quote; `\"` is a literal quote.
@@ -478,7 +537,7 @@ impl Parser {
         out
     }
 
-    fn word(&mut self, close: Option<char>) -> Option<Query> {
+    fn word(&mut self, close: Option<char>) -> Result<Option<Query>, QueryError> {
         let start = self.pos;
         let mut word = String::new();
         while let Some(c) = self.peek() {
@@ -493,13 +552,13 @@ impl Parser {
                 if is_prefix {
                     self.pos += 1;
                     let inner = self
-                        .unary(close)
+                        .unary(close)?
                         .unwrap_or_else(|| Query::Text(String::new()));
-                    return Some(match prefix {
+                    return Ok(Some(match prefix {
                         "match-case" => Query::CaseSensitive(Box::new(inner)),
                         "ignore-case" => Query::CaseInsensitive(Box::new(inner)),
                         p => Query::Field(Field::from_prefix(p).unwrap(), Box::new(inner)),
-                    });
+                    }));
                 }
             }
             if c == '"' && word.is_empty() {
@@ -513,14 +572,14 @@ impl Parser {
                 // * Nothing consumable here (a lone quote or bracket); step over it.
                 self.pos += 1;
             }
-            return None;
+            return Ok(None);
         }
-        Some(Query::Text(word))
+        Ok(Some(Query::Text(word)))
     }
 
     /// `[name]`, `[name:value]`; the value grammar is the full query grammar
     /// up to the matching `]`.
-    fn property(&mut self) -> Query {
+    fn property(&mut self) -> Result<Query, QueryError> {
         let mut name = String::new();
         while let Some(c) = self.peek() {
             if c == ']' || c == ':' {
@@ -532,7 +591,7 @@ impl Parser {
         // * Obsidian writes `["Status"]` from the All properties pane: the
         // * quotes allow a space in the name and are not part of it.
         let name = name.trim().trim_matches('"').trim().to_string();
-        match self.peek() {
+        Ok(match self.peek() {
             Some(']') => {
                 self.pos += 1;
                 Query::HasProperty(name)
@@ -541,7 +600,7 @@ impl Parser {
                 self.pos += 1;
                 self.skip_ws();
                 let value_start = self.pos;
-                let value = self.or(Some(']'));
+                let value = self.or(Some(']'))?;
                 let raw: String = self.chars[value_start..self.pos].iter().collect();
                 if self.peek() == Some(']') {
                     self.pos += 1;
@@ -562,7 +621,7 @@ impl Parser {
                 }
             }
             _ => Query::HasProperty(name),
-        }
+        })
     }
 }
 
@@ -614,6 +673,15 @@ mod tests {
         Query::Text(s.into())
     }
 
+    /// A query inside the depth budget, which is every hand-written one.
+    fn ok(s: &str) -> Query {
+        parse(s).expect("inside the depth budget")
+    }
+
+    fn ok_of(s: &str) -> Option<Query> {
+        parse(s).ok()
+    }
+
     #[test]
     fn terms_fold_lowercase_and_drop_short_runs() {
         assert_eq!(
@@ -632,15 +700,15 @@ mod tests {
     fn index_terms_answers_only_what_the_index_can() {
         // * A plain term folds to the index's basis: case and accents
         //   never make it unanswerable.
-        assert_eq!(index_terms(&parse("Silica")), Some(vec!["silica".into()]));
-        assert_eq!(index_terms(&parse("café")), Some(vec!["cafe".into()]));
+        assert_eq!(index_terms(&ok("Silica")), Some(vec!["silica".into()]));
+        assert_eq!(index_terms(&ok("café")), Some(vec!["cafe".into()]));
         // * A phrase intersects its runs, as its words must co-occur.
         assert_eq!(
-            index_terms(&parse("\"fox note\"")),
+            index_terms(&ok("\"fox note\"")),
             Some(vec!["fox".into(), "note".into()])
         );
         assert_eq!(
-            index_terms(&parse("Silica \"fox note\"")),
+            index_terms(&ok("Silica \"fox note\"")),
             Some(vec!["silica".into(), "fox".into(), "note".into()])
         );
         // * Everything the index cannot answer refuses, so `run_search`
@@ -662,7 +730,7 @@ mod tests {
             "c++",
         ] {
             assert_eq!(
-                index_terms(&parse(query)),
+                index_terms(&ok(query)),
                 None,
                 "query {query:?} must fall back to the matcher"
             );
@@ -671,31 +739,31 @@ mod tests {
 
     #[test]
     fn words_are_an_implicit_and_and_or_binds_looser() {
-        assert_eq!(parse("a b"), Query::All(vec![text("a"), text("b")]));
+        assert_eq!(ok("a b"), Query::All(vec![text("a"), text("b")]));
         assert_eq!(
-            parse("a b OR c"),
+            ok("a b OR c"),
             Query::Any(vec![Query::All(vec![text("a"), text("b")]), text("c")])
         );
         assert_eq!(
-            parse("(a OR b) c"),
+            ok("(a OR b) c"),
             Query::All(vec![Query::Any(vec![text("a"), text("b")]), text("c")])
         );
         // * Lowercase "or" is a word.
         assert_eq!(
-            parse("a or b"),
+            ok("a or b"),
             Query::All(vec![text("a"), text("or"), text("b")])
         );
-        assert_eq!(parse("ORDER"), text("ORDER"));
+        assert_eq!(ok("ORDER"), text("ORDER"));
     }
 
     #[test]
     fn phrases_regexes_and_negation() {
         assert_eq!(
-            parse(r#""say \"hi\" now""#),
+            ok(r#""say \"hi\" now""#),
             Query::Exact(r#"say "hi" now"#.into())
         );
         assert_eq!(
-            parse(r"/\d{4}-\d{2}/i rest"),
+            ok(r"/\d{4}-\d{2}/i rest"),
             Query::All(vec![
                 Query::Regex {
                     pattern: r"\d{4}-\d{2}".into(),
@@ -704,13 +772,13 @@ mod tests {
                 text("rest")
             ])
         );
-        assert_eq!(parse("-term"), Query::Not(Box::new(text("term"))));
+        assert_eq!(ok("-term"), Query::Not(Box::new(text("term"))));
         assert_eq!(
-            parse("-(a b)"),
+            ok("-(a b)"),
             Query::Not(Box::new(Query::All(vec![text("a"), text("b")])))
         );
         assert_eq!(
-            parse("-line:(x)"),
+            ok("-line:(x)"),
             Query::Not(Box::new(Query::Field(Field::Line, Box::new(text("x")))))
         );
     }
@@ -718,14 +786,14 @@ mod tests {
     #[test]
     fn fields_apply_to_one_term_or_group() {
         assert_eq!(
-            parse("file:x y"),
+            ok("file:x y"),
             Query::All(vec![
                 Query::Field(Field::File, Box::new(text("x"))),
                 text("y")
             ])
         );
         assert_eq!(
-            parse("path:/\\d{4}/"),
+            ok("path:/\\d{4}/"),
             Query::Field(
                 Field::Path,
                 Box::new(Query::Regex {
@@ -735,52 +803,46 @@ mod tests {
             )
         );
         assert_eq!(
-            parse("line:(a b)"),
+            ok("line:(a b)"),
             Query::Field(
                 Field::Line,
                 Box::new(Query::All(vec![text("a"), text("b")]))
             )
         );
         assert_eq!(
-            parse("tag:#x task-done:y"),
+            ok("tag:#x task-done:y"),
             Query::All(vec![
                 Query::Field(Field::Tag, Box::new(text("#x"))),
                 Query::Field(Field::TaskDone, Box::new(text("y")))
             ])
         );
         assert_eq!(
-            parse("match-case:Foo ignore-case:\"Bar baz\""),
+            ok("match-case:Foo ignore-case:\"Bar baz\""),
             Query::All(vec![
                 Query::CaseSensitive(Box::new(text("Foo"))),
                 Query::CaseInsensitive(Box::new(Query::Exact("Bar baz".into())))
             ])
         );
         // ? Unknown prefixes are words, as are URLs.
-        assert_eq!(parse("http://x.y"), text("http://x.y"));
+        assert_eq!(ok("http://x.y"), text("http://x.y"));
     }
 
     #[test]
     fn properties() {
-        assert_eq!(parse("[status]"), Query::HasProperty("status".into()));
+        assert_eq!(ok("[status]"), Query::HasProperty("status".into()));
         assert_eq!(
-            parse("[\"Status\"]"),
+            ok("[\"Status\"]"),
             Query::HasProperty("Status".into()),
             "the quotes the All properties pane writes are not part of the name"
         );
+        assert_eq!(ok("[status:null]"), Query::PropertyEmpty("status".into()));
+        assert_eq!(ok("[done:true]"), Query::PropertyBool("done".into(), true));
         assert_eq!(
-            parse("[status:null]"),
-            Query::PropertyEmpty("status".into())
-        );
-        assert_eq!(
-            parse("[done:true]"),
-            Query::PropertyBool("done".into(), true)
-        );
-        assert_eq!(
-            parse("[rating:>5]"),
+            ok("[rating:>5]"),
             Query::PropertyCompare("rating".into(), Compare::Greater, "5".into())
         );
         assert_eq!(
-            parse("[status:done OR \"in progress\"] x"),
+            ok("[status:done OR \"in progress\"] x"),
             Query::All(vec![
                 Query::PropertyMatch(
                     "status".into(),
@@ -796,7 +858,7 @@ mod tests {
 
     #[test]
     fn explain_uses_obsidians_labels() {
-        let q = parse(r#"-file:draft (tag:#work OR "exact one") match-case:Case /re/ [p:>3]"#);
+        let q = ok(r#"-file:draft (tag:#work OR "exact one") match-case:Case /re/ [p:>3]"#);
         assert_eq!(
             q.explain(),
             "Match all of\n  Excluding\n    Match file name\n      Matches text: \"draft\"\n  Match any of\n    Match tag\n      Matches text: \"#work\"\n    Contains exact text: exact one\n  Case sensitive\n    Matches text: \"Case\"\n  Matches regex: /re/\n  Greater than: p > 3\n"
@@ -805,51 +867,48 @@ mod tests {
 
     #[test]
     fn unbalanced_input_still_parses() {
-        assert_eq!(parse("(a b"), Query::All(vec![text("a"), text("b")]));
-        assert_eq!(parse("a) b"), Query::All(vec![text("a"), text("b")]));
-        assert_eq!(parse("\"open phrase"), Query::Exact("open phrase".into()));
+        assert_eq!(ok("(a b"), Query::All(vec![text("a"), text("b")]));
+        assert_eq!(ok("a) b"), Query::All(vec![text("a"), text("b")]));
+        assert_eq!(ok("\"open phrase"), Query::Exact("open phrase".into()));
         assert_eq!(
-            parse("/open"),
+            ok("/open"),
             Query::Regex {
                 pattern: "open".into(),
                 flags: String::new()
             }
         );
-        assert_eq!(parse("[prop"), Query::HasProperty("prop".into()));
-        assert!(parse("   ").is_empty());
+        assert_eq!(ok("[prop"), Query::HasProperty("prop".into()));
+        assert!(ok("   ").is_empty());
         // * A dangling `-` is the operator with nothing to negate, not a
         // * search for a hyphen: `foo -` matches as `foo` does, so a lone one
         // * leaves no term behind at all.
-        assert!(parse("-").is_empty());
-        assert_eq!(parse("foo -"), text("foo"));
-        assert_eq!(parse("foo -  "), text("foo"));
+        assert!(ok("-").is_empty());
+        assert_eq!(ok("foo -"), text("foo"));
+        assert_eq!(ok("foo -  "), text("foo"));
         // * One still beside a term keeps negating it.
-        assert_eq!(parse("-a"), Query::Not(Box::new(text("a"))));
+        assert_eq!(ok("-a"), Query::Not(Box::new(text("a"))));
         assert_eq!(
-            parse("- a"),
+            ok("- a"),
             Query::All(vec![text("-"), text("a")]),
             "a `-` with a term later in the query is unprobed and stays a word"
         );
         // ! An unclosed trailing `(` and a dangling `AND` keep a group with no
         // ! term, which never matches; an `AND` with a term after it is a word.
         let nothing = Query::All(Vec::new());
+        assert_eq!(ok("foo ("), Query::All(vec![text("foo"), nothing.clone()]));
         assert_eq!(
-            parse("foo ("),
+            ok("foo AND"),
             Query::All(vec![text("foo"), nothing.clone()])
         );
+        assert_eq!(ok("(foo AND)"), Query::All(vec![text("foo"), nothing]));
         assert_eq!(
-            parse("foo AND"),
-            Query::All(vec![text("foo"), nothing.clone()])
-        );
-        assert_eq!(parse("(foo AND)"), Query::All(vec![text("foo"), nothing]));
-        assert_eq!(
-            parse("a AND b"),
+            ok("a AND b"),
             Query::All(vec![text("a"), text("AND"), text("b")])
         );
-        assert_eq!(parse("ANDY"), text("ANDY"));
+        assert_eq!(ok("ANDY"), text("ANDY"));
         // * A dangling `OR` keeps its empty branch, which the matcher fails.
         assert_eq!(
-            parse("foo OR"),
+            ok("foo OR"),
             Query::Any(vec![text("foo"), Query::All(Vec::new())])
         );
     }
@@ -871,14 +930,60 @@ mod tests {
             "section:()",
             "[]",
         ] {
-            assert!(parse(q).is_empty(), "{q:?} should hold no matcher");
+            assert!(ok(q).is_empty(), "{q:?} should hold no matcher");
         }
         // * `foo (` and `foo AND` hold a matcher that fails, not none at all:
         // * Obsidian runs the search and reports "No matches found.".
         for q in [
             "a", "(a", "file:x", "OR a", "-a", "[p]", "/x/", "a (", "a AND",
         ] {
-            assert!(!parse(q).is_empty(), "{q:?} holds a matcher");
+            assert!(!ok(q).is_empty(), "{q:?} holds a matcher");
+        }
+    }
+
+    #[test]
+    fn the_budget_itself_parses_and_one_level_more_refuses() {
+        // * A group is one grammar level, so the fence sits exactly at
+        // * MAX_DEPTH: the budget parses, one more level is a parse error.
+        assert!(ok_of(&"(".repeat(MAX_DEPTH)).is_some());
+        assert_eq!(parse(&"(".repeat(MAX_DEPTH + 1)), Err(QueryError));
+    }
+
+    #[test]
+    fn nesting_past_the_budget_is_a_parse_error_not_a_stack_overflow() {
+        // * Every shape that recursed without a bound in the grammar: a
+        // * group, a `-`, a `[name:` value and a field prefix. Each must
+        // * come back as Err — a stack overflow aborts the process, which
+        // * no catch_unwind can turn into a result.
+        for (unit, label) in [
+            ("(", "groups"),
+            ("-", "negations"),
+            ("[a:", "property values"),
+            ("file:", "field prefixes"),
+        ] {
+            let deep = unit.repeat(MAX_DEPTH * 2);
+            assert_eq!(parse(&deep), Err(QueryError), "{label} past the budget");
+        }
+    }
+
+    #[test]
+    fn nesting_inside_the_budget_still_parses_explains_and_drops() {
+        // * The budget must not cost ordinary nesting. Each shape parses at
+        // * MAX_DEPTH - 2 and then runs the two other recursions over the
+        // * same tree: `explain` walks it, and `Drop` unwinds the Boxes.
+        let inside = [
+            ("(".repeat(MAX_DEPTH - 2), "groups"),
+            ("-".repeat(MAX_DEPTH - 2) + "x", "negations"),
+            ("[a:".repeat(MAX_DEPTH - 2) + "x]", "property values"),
+            ("file:".repeat(MAX_DEPTH - 2) + "x", "field prefixes"),
+        ];
+        for (q, label) in inside {
+            let tree = parse(&q).unwrap_or_else(|e| panic!("{label} inside the budget: {e}"));
+            assert!(
+                !tree.explain().is_empty(),
+                "{label} explains past the budget edge"
+            );
+            drop(tree);
         }
     }
 }
