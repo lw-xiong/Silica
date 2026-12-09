@@ -115,7 +115,7 @@ impl Workspace {
     }
 
     /// The next due card moves to the screen.
-    fn next_flashcard(&mut self) {
+    pub(crate) fn next_flashcard(&mut self) {
         let next = self.flashcard_state.queue.first().cloned();
         if let Some(id) = next {
             self.flashcard_state.queue.remove(0);
@@ -496,7 +496,16 @@ impl Workspace {
         theme: &Theme,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
-        if self.flashcard_state.store_path.is_none() {
+        // * The first paint can land before the vault's texts are in memory,
+        //   and the store-path latch below means a later paint never scans
+        //   again: retry while the pane has parsed nothing and the vault
+        //   still holds markdown. A vault with no markdown costs nothing.
+        let needs_scan = self.flashcard_state.cards.is_empty()
+            && self
+                .state
+                .as_deref()
+                .is_some_and(|s| s.vault().files().iter().any(|f| f.path.ends_with(".md")));
+        if self.flashcard_state.store_path.is_none() || needs_scan {
             self.reload_flashcards();
         }
         if self.flashcard_state.current.is_none() && !self.flashcard_state.queue.is_empty() {

@@ -5651,6 +5651,14 @@ impl Workspace {
     /// Outline is kept current only while it is the pane on screen.
     fn select_right_tab(&mut self, which: RightTab, cx: &mut Context<Self>) {
         self.right_tab = which;
+        // * The flashcards scan runs on the tab's first paint, which can
+        //   land before the vault's texts are in memory — and a pane nobody
+        //   re-renders never recovers from it. Scanning here makes the tab
+        //   switch itself the trigger, whatever the paint order was.
+        if which == RightTab::Flashcards {
+            self.reload_flashcards();
+            self.next_flashcard();
+        }
         self.refresh_outline_from_buffer(cx);
         cx.notify();
     }
