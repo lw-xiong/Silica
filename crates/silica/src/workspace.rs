@@ -9679,7 +9679,23 @@ fn mention_sections(
     finder: Option<&Finder>,
     extra: bool,
 ) -> MentionSections {
-    let texts = state.texts();
+    // * Every note in the vault, not the open tabs: a mention of this note's
+    //   name in a note the user has not opened is a mention, and Obsidian's
+    //   Unlinked section answers one. `texts` is the open-notes cache, so a
+    //   full map is built here — this scan already runs on the background
+    //   executor, off the render path, and it costs what a full-scan search
+    //   costs. `text_for` reads the cache first and the file second.
+    let paths: Vec<String> = state
+        .vault()
+        .files()
+        .iter()
+        .filter(|f| f.path.ends_with(".md"))
+        .map(|f| f.path.clone())
+        .collect();
+    let texts: HashMap<String, Arc<String>> = paths
+        .into_iter()
+        .filter_map(|p| state.text_for(&p).map(|t| (p, t)))
+        .collect();
     let cache = state.cache();
     let base = path
         .rsplit('/')

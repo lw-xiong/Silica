@@ -3,7 +3,7 @@
 //! All the logic lives in the `silica-flashcards` and `silica-ai` crates;
 //! this module is gpui state and rendering only. Cards are parsed from the
 //! vault's texts as `#flashcard` blocks, graded with the crate's SM-2 and
-//! persisted to `<vault>/.obsidian/silica-flashcards.json`. Chat turns go to
+//! persisted to `<vault>/.silica-flashcards.json`. Chat turns go to
 //! the `SILICA_AI_*`-configured model server on the background executor, with
 //! the question's `[[links]]` and the open note as context.
 
@@ -74,6 +74,10 @@ impl Workspace {
 
     /// Parses every card in the vault and rebuilds the due queue. Called when
     /// the pane opens, on the refresh button, and after each grade.
+    ///
+    /// The vault scan fills `texts` with every note at open, so this parses
+    /// the whole vault; a closed tab's eviction is the only text that leaves,
+    /// and the refresh button is the way back for that case.
     pub(crate) fn reload_flashcards(&mut self) {
         let Some(state) = self.state.as_deref() else {
             return;
@@ -498,7 +502,11 @@ impl Workspace {
         if self.flashcard_state.current.is_none() && !self.flashcard_state.queue.is_empty() {
             self.next_flashcard();
         }
-        let due = self.flashcard_state.queue.len();
+        // * The card on screen came off the queue and is still due, so the
+        // count is the queue plus it — otherwise a one-card vault reads
+        // "0 due" while a card waits.
+        let due =
+            self.flashcard_state.queue.len() + usize::from(self.flashcard_state.current.is_some());
         let total = self.flashcard_state.cards.len();
         let header = Self::pane_header().child(
             Self::nav_button(

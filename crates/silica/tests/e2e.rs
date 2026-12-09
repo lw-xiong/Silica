@@ -1062,3 +1062,189 @@ fn a_split_layout_comes_back_from_workspace_json_on_relaunch() {
     );
     assert_eq!(app.text(), "original\n", "the restored note lost its bytes");
 }
+
+/// The right dock as drawn, from the state dump.
+fn right_dock(app: &mut App) -> Value {
+    app.call("state", json!({"rows": 400}))
+        .pointer("/docks/right")
+        .cloned()
+        .unwrap_or(Value::Null)
+}
+
+/// Polls the right dock's flashcards summary until `total` answers, or the
+/// deadline passes and the last answer is returned. The pane re-scans on
+/// its first paint, which lands a frame after the tab is selected.
+fn wait_for_flashcards(app: &mut App, total: u64) -> Value {
+    let deadline = Instant::now() + Duration::from_secs(20);
+    loop {
+        let dock = right_dock(app);
+        let answer = dock
+            .pointer("/flashcards_options/total")
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
+        if answer == total {
+            return dock;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "the flashcards pane never answered with {total} cards: {dock:?}"
+        );
+        thread::sleep(Duration::from_millis(150));
+    }
+}
+
+/// Polls the Backlinks rows until a row names `path`, or the deadline
+/// passes. Unlinked mentions are computed on the background executor, so
+/// they land a beat after the note opens.
+fn wait_for_backlink_row(app: &mut App, path: &str) -> Value {
+    let deadline = Instant::now() + Duration::from_secs(25);
+    loop {
+        let dock = right_dock(app);
+        let found = dock
+            .pointer("/backlinks")
+            .and_then(Value::as_array)
+            .map(|rows| {
+                rows.iter().any(|r| {
+                    r.get("path").and_then(Value::as_str) == Some(path)
+                        || r.get("label").and_then(Value::as_str) == Some(path)
+                })
+            })
+            .unwrap_or(false);
+        if found {
+            return dock;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "the Backlinks pane never named {path}: {dock:?}"
+        );
+        thread::sleep(Duration::from_millis(150));
+    }
+}
+
+/// The flashcards tab scans the whole vault, not the open tabs: a card in a
+/// note the user has not opened still shows up, is due, and grading it
+/// writes the review store to the vault root.
+#[test]
+fn flashcards_scan_cards_from_notes_that_were_never_opened() {
+    if !e2e_enabled() {
+        eprintln!("skipped: no display available for the graphical end-to-end tests");
+        return;
+    }
+    let _serial = serial();
+    let vault = Vault::new();
+    // The cards live in a note that is never opened by this test, in a
+    // folder so it is not the first note the launch opens either.
+    fs::create_dir_all(vault.root.join("Sub")).expect("the card note's folder");
+    fs::write(
+        vault.root.join("Sub/Cards.md"),
+        "#flashcard What is 2+2?::4\n#flashcard The capital of France is ==Paris==.\n",
+    )
+    .expect("the note holding the cards");
+    fs::write(vault.root.join("Note.md"), "the note the launch opens\n").expect("a second note");
+    let mut app = match App::launch(&vault.root) {
+        Some(a) => a,
+        None => {
+            eprintln!("skipped: no graphical session to launch silica in");
+            return;
+        }
+    };
+    app.settle();
+    app.loaded();
+    app.run_command("silica:flashcards");
+    let dock = wait_for_flashcards(&mut app, 2);
+    let due = dock
+        .pointer("/flashcards_options/due")
+        .and_then(Value::as_u64)
+        .unwrap_or(0);
+    let current = dock.pointer("/flashcards_options/current");
+    assert!(
+        due >= 1 && current.is_some_and(Value::is_string),
+        "a card is on screen and the queue is not empty: {dock:?}"
+    );
+    let sources: Vec<&str> = dock
+        .pointer("/flashcards")
+        .and_then(Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(|c| c.get("source").and_then(Value::as_str))
+                .collect()
+        })
+        .unwrap_or_default();
+    assert_eq!(sources.len(), 2, "both cards were parsed: {sources:?}");
+    assert!(
+        sources.iter().all(|s| *s == "Sub/Cards.md"),
+        "every card comes from the note that was never opened: {sources:?}"
+    );
+
+    // Grading persists the store to the vault root, where the crate's own
+    // STORE_NAME says it lives.
+    app.run_command("silica:flashcard-good");
+    let after = wait_for_flashcards(&mut app, 2);
+    assert_eq!(
+        after
+            .pointer("/flashcards_options/due")
+            .and_then(Value::as_u64),
+        Some(0),
+        "the queue is empty once the last card is on screen: {after:?}"
+    );
+    let store = app
+        .socket
+        .parent()
+        .expect("the vault folder")
+        .join(".silica-flashcards.json");
+    assert!(store.exists(), "the review store was written: {store:?}");
+}
+
+/// Unlinked mentions answer from a note the user has opened and closed: the
+/// pane's scan reads the vault, not the open-notes cache that closing a tab
+/// has evicted.
+#[test]
+fn unlinked_mentions_find_a_note_whose_tab_was_closed() {
+    if !e2e_enabled() {
+        eprintln!("skipped: no display available for the graphical end-to-end tests");
+        return;
+    }
+    let _serial = serial();
+    let vault = Vault::new();
+    fs::write(
+        vault.root.join("Source.md"),
+        "A note that names Target in plain prose, with no link to it.\n",
+    )
+    .expect("the note mentioning the target by name");
+    fs::write(vault.root.join("Target.md"), "the note being linked to\n").expect("the target note");
+    fs::write(vault.root.join("Note.md"), "original\n").expect("a note to open");
+    let mut app = match App::launch(&vault.root) {
+        Some(a) => a,
+        None => {
+            eprintln!("skipped: no graphical session to launch silica in");
+            return;
+        }
+    };
+    app.settle();
+    app.loaded();
+    // Open the mentioning note so it enters the in-memory cache, then close
+    // its tab: that evicts its text. An open-tabs scan can no longer see it.
+    app.call("open_path", json!({"path": "Source.md"}));
+    app.settle();
+    app.run_command("workspace:close-tab");
+    app.settle();
+    app.call("open_path", json!({"path": "Target.md"}));
+    app.settle();
+    let dock = wait_for_backlink_row(&mut app, "Source.md");
+    let row = dock
+        .pointer("/backlinks")
+        .and_then(Value::as_array)
+        .and_then(|rows| {
+            rows.iter()
+                .find(|r| {
+                    r.get("kind").and_then(Value::as_str) == Some("match")
+                        && r.get("path").and_then(Value::as_str) == Some("Source.md")
+                })
+                .cloned()
+        })
+        .unwrap_or(Value::Null);
+    assert!(
+        row["text"].as_str().is_some_and(|t| t.contains("Target")),
+        "the unlinked row carries the line that names the target: {row:?}"
+    );
+}
