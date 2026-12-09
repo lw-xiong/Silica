@@ -11,6 +11,7 @@ publish.workspace = true
 [dependencies]
 silica-markdown.workspace = true
 silica-formats.workspace = true
+silica-search.workspace = true
 silica-templates.workspace = true
 serde.workspace = true
 serde_yaml.workspace = true

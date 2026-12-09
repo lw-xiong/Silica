@@ -1,15 +1,19 @@
 //! Inverted term index for vault-wide search.
 //!
-//! `TermIndex` maps each lowercased term to the set of file paths that
-//! contain it. `run_search` uses it to narrow the candidate set before
-//! running the full `Search` matcher, so a query like `foo bar` only
-//! touches notes that contain both terms instead of scanning every note
-//! in the vault.
+//! `TermIndex` maps each term to the set of file paths that contain it.
+//! `run_search` uses it to narrow the candidate set before running the
+//! full `Search` matcher, so a query like `foo bar` only touches notes
+//! that contain both terms instead of scanning every note in the vault.
+//!
+//! Keys live on the matcher's basis — `silica_search::terms`, accents
+//! folded away and lowercased — so a note's `café` and a query's `cafe`
+//! share one key. A key answers a query term when it *contains* it: the
+//! matcher matches terms as substrings, so an exact-key lookup would
+//! drop `silica` from a note whose only token is `silicate`.
 //!
 //! The index is maintained incrementally: `insert` adds a path's terms,
-//! `remove` drops a path entirely, and `rebuild` reconstructs from scratch.
-//! Tokenization splits on Unicode whitespace and punctuation, lowercases,
-//! and drops terms shorter than two characters.
+//! `insert_file` adds a note's terms and its file name, `remove` drops a
+//! path entirely, and a rebuild reconstructs from scratch.
 
 use std::collections::{HashMap, HashSet};
 
@@ -35,10 +39,18 @@ impl TermIndex {
     /// the same path (call `remove` first if you want to avoid a transient
     /// duplicate during a modify).
     pub fn insert(&mut self, path: &str, text: &str) {
-        let terms = tokenize(text);
-        for term in terms {
+        for term in silica_search::terms(text) {
             self.map.entry(term).or_default().insert(path.to_string());
         }
+    }
+
+    /// Index a note's content and its file name: a bare term matches both,
+    /// so a note named `Quartz.md` is a candidate for `quartz` even when
+    /// its text never says the word.
+    pub fn insert_file(&mut self, path: &str, text: &str) {
+        self.insert(path, text);
+        let name = path.rsplit('/').next().unwrap_or(path);
+        self.insert(path, name);
     }
 
     /// Remove `path` from every term's posting list.
@@ -60,19 +72,23 @@ impl TermIndex {
         }
     }
 
-    /// Paths that contain *every* term in `terms` (AND semantics). An empty
-    /// term list matches nothing — a search with no terms should return no
-    /// results, matching Obsidian's `startSearch` behavior.
+    /// Paths that contain *every* term in `terms` (AND semantics). A key
+    /// answers a term when the key contains it, so `silica` also answers
+    /// the note whose only token is `silicate`. An empty term list
+    /// matches nothing — a search with no terms should return no results,
+    /// matching Obsidian's `startSearch` behavior.
     pub fn candidates(&self, terms: &[&str]) -> Vec<String> {
         if terms.is_empty() {
             return Vec::new();
         }
         let mut result: Option<HashSet<&str>> = None;
         for term in terms {
-            let paths = match self.map.get(*term) {
-                Some(p) => p.iter().map(|s| s.as_str()).collect(),
-                None => return Vec::new(),
-            };
+            let mut paths: HashSet<&str> = HashSet::new();
+            for (key, posting) in &self.map {
+                if key.contains(term) {
+                    paths.extend(posting.iter().map(String::as_str));
+                }
+            }
             result = Some(match result {
                 None => paths,
                 Some(prev) => prev.intersection(&paths).copied().collect(),
@@ -97,47 +113,9 @@ impl TermIndex {
     }
 }
 
-/// Split `text` into searchable terms: runs of alphanumeric characters,
-/// lowercased, length >= 2. Single characters and pure punctuation are
-/// noise; they never help narrow a search and only bloat the index.
-pub fn tokenize(text: &str) -> Vec<String> {
-    let mut terms: Vec<String> = Vec::new();
-    let mut cur: Vec<char> = Vec::new();
-    for ch in text.chars() {
-        if ch.is_alphanumeric() {
-            cur.push(ch.to_ascii_lowercase());
-        } else if !cur.is_empty() {
-            let t: String = cur.drain(..).collect();
-            if t.len() >= 2 {
-                terms.push(t);
-            }
-        }
-    }
-    if !cur.is_empty() {
-        let t: String = cur.drain(..).collect();
-        if t.len() >= 2 {
-            terms.push(t);
-        }
-    }
-    terms
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn tokenize_splits_and_lowercases() {
-        assert_eq!(
-            tokenize("Hello, WORLD! foo-bar 42 x"),
-            vec!["hello", "world", "foo", "bar", "42"]
-        );
-    }
-
-    #[test]
-    fn tokenize_drops_short_terms() {
-        assert_eq!(tokenize("a I x at in"), vec!["at", "in"]);
-    }
 
     #[test]
     fn index_insert_and_candidates() {
@@ -157,6 +135,49 @@ mod tests {
 
         let found = idx.candidates(&[]);
         assert!(found.is_empty());
+    }
+
+    #[test]
+    fn a_key_answers_a_term_it_contains() {
+        // * The matcher matches terms as substrings, so the pre-filter
+        //   must not require the key to equal the term: `silica` finds the
+        //   note whose only token is `silicate`, and the matcher still
+        //   decides which of the two really matches.
+        let mut idx = TermIndex::new();
+        idx.insert("exact.md", "silica plain");
+        idx.insert("sub.md", "silicate only");
+
+        assert_eq!(idx.candidates(&["silica"]), vec!["exact.md", "sub.md"]);
+        // * The other direction is the same lookup: `silicat` is a
+        //   substring of one key only.
+        assert_eq!(idx.candidates(&["silicat"]), vec!["sub.md"]);
+    }
+
+    #[test]
+    fn keys_share_the_matchers_folded_basis() {
+        // * `café` and `cafe` are one key: the query side folds too, so
+        //   both spellings find both notes.
+        let mut idx = TermIndex::new();
+        idx.insert("plain.md", "cafe spelled plain ascii here");
+        idx.insert("accent.md", "a note about café only");
+
+        assert_eq!(idx.candidates(&["cafe"]), vec!["accent.md", "plain.md"]);
+    }
+
+    #[test]
+    fn insert_file_indexes_the_name_as_well() {
+        // * A bare term matches the file name; without the name in the
+        //   index, `quartz` would drop the only note that has it.
+        let mut idx = TermIndex::new();
+        idx.insert_file("folder/Quartz.md", "unrelated words here");
+
+        assert!(idx
+            .candidates(&["quartz"])
+            .contains(&"folder/Quartz.md".into()));
+        assert!(idx.candidates(&["md"]).contains(&"folder/Quartz.md".into()));
+        assert!(idx
+            .candidates(&["unrelated"])
+            .contains(&"folder/Quartz.md".into()));
     }
 
     #[test]

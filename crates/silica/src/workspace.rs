@@ -1048,11 +1048,12 @@ impl VaultState {
             .iter()
             .map(|f| (f.path.clone(), Arc::new(f.clone())))
             .collect();
-        // * Term index: every indexed note's terms, so search narrows to
-        //   candidate files instead of scanning the whole vault.
+        // * Term index: every indexed note's terms and file name, so
+        //   search narrows to candidate files instead of scanning the
+        //   whole vault.
         let mut index = TermIndex::new();
         for (path, text) in &texts {
-            index.insert(path, text);
+            index.insert_file(path, text);
         }
         Ok(VaultState {
             root: vault.root().to_path_buf(),
@@ -1439,7 +1440,7 @@ impl VaultState {
                     }
                     (_, Some((meta, text))) => {
                         cache.insert_file(path.clone(), meta);
-                        index.insert(path.as_str(), text.as_str());
+                        index.insert_file(path.as_str(), text.as_str());
                         texts.insert(path.clone(), text);
                         changes.notes.push(path.clone());
                     }

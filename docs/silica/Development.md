@@ -3962,3 +3962,29 @@ itself did not change: `editor/actions.rs` still reads the clipboard's HTML with
 `clipboard_html.rs` when `autoConvertHtml` is on and hands it to `convert`.
 
 Bump 0.9.60.
+
+## Search pre-filter over-filtered, 2026-12-07
+
+`run_search` narrowed its candidate set with the term index before running the matcher, and
+`index_terms` handed the index terms it could not answer instead of refusing them. A query whose
+terms the index never stored — capitalized (`Silica`), accent-folded either way (`cafe` vs
+`café`), regex-only (`/silica/`), match-case (`match-case:silica`), property-only (`[tags]`), or
+shorter than two characters (`a`) — got an empty candidate set, so the matcher never ran and
+search answered zero. A bare term also matches the file name, which the index did not hold, so a
+name-only match (`Quartz.md` for `quartz`) was dropped the same way.
+
+The index now shares the matcher's basis: `silica_search::terms` folds accents away and
+lowercases both a note's tokens and a query term, so `cafe` and `café` land on one key. A key
+answers a term when it *contains* it, because the matcher matches terms as substrings — an
+exact-key lookup would drop `silica` from a note whose only token is `silicate`. `insert_file`
+also indexes a note's file name. `index_terms` returns `None` for every query shape the index
+cannot answer — `OR`, `NOT`, field scoping, regex, case scoping, property nodes, and a term with
+no run of two characters or more — and `run_search` already falls back to the full scan on
+`None`, which keeps each path's documented behaviour.
+
+Measured on the 20k-note synthetic vault (40,907 distinct keys, release): the pre-filter costs
+15.4 ms for a common term against 1.69 s for the full-scan matcher it replaces, and 2.2 ms for a
+term the vault does not hold. Index build for 20k notes is 2.15 s, ASCII notes taking a plain
+split that skips the fold table.
+
+Bump 0.9.65.

@@ -2353,6 +2353,7 @@ fn unescape_html(s: &str) -> String {
 #[allow(clippy::single_range_in_vec_init)]
 mod tests {
     use super::*;
+    use std::path::PathBuf;
 
     #[test]
     fn a_repeated_query_answers_from_the_cache() {
@@ -2576,5 +2577,127 @@ mod tests {
         let re = regex_for_query("/foo.*bar/i", false).expect("regex should parse");
         assert!(re.is_match("FOO-TEST-BAR"));
         assert!(regex_for_query("plain search", false).is_none());
+    }
+
+    /// Issue #44's reproducer vault. Every query the term index cannot
+    /// answer must fall through to the matcher and return what the
+    /// matcher matches — the pre-filter previously answered zero for all
+    /// of these shapes.
+    #[test]
+    fn search_falls_back_to_the_matcher_for_queries_the_index_cannot_answer() {
+        let vault = tempfile::tempdir().unwrap();
+        std::fs::write(
+            vault.path().join("plain.md"),
+            "cafe spelled plain ascii here\n",
+        )
+        .unwrap();
+        std::fs::write(vault.path().join("accent.md"), "a note about café only\n").unwrap();
+        std::fs::write(vault.path().join("caps.md"), "CAFE IN CAPS\n").unwrap();
+        let state = VaultState::load(&vault.path().to_path_buf()).unwrap();
+
+        // * Case and accents fold on both sides of the pre-filter, so
+        //   every spelling finds all three notes, the way `cafe` did.
+        for query in ["cafe", "café", "CAFÉ"] {
+            assert_eq!(
+                search_paths(&state, query, false),
+                vec!["accent.md", "caps.md", "plain.md"],
+                "query {query:?} must match all three notes"
+            );
+        }
+        // * A regex-only query, a single-character term and a phrase
+        //   were all refused before, so none of them ran the matcher.
+        assert_eq!(
+            search_paths(&state, "/caf/", false),
+            vec!["accent.md", "caps.md", "plain.md"],
+            "regex-only query must fall back"
+        );
+        assert_eq!(
+            search_paths(&state, "a", false),
+            vec!["accent.md", "caps.md", "plain.md"],
+            "single-character term must fall back"
+        );
+        // * A name-only match is not in the text at all, so the index
+        //   cannot answer it from content terms.
+        assert_eq!(
+            search_paths(&state, "accent", false),
+            vec!["accent.md"],
+            "a file-name match must fall back"
+        );
+        // * Match case scopes the query; the matcher still folds, so
+        //   `cafe` matches the folded `café` but not `CAFE`.
+        assert_eq!(
+            search_paths(&state, "match-case:cafe", true),
+            vec!["accent.md", "plain.md"],
+            "match-case must fall back, not answer zero"
+        );
+        assert_eq!(
+            search_paths(&state, "match-case:CAFE", true),
+            vec!["caps.md"],
+            "match-case must fall back, not answer zero"
+        );
+        // * Negation always fell back; the count stays a fallback count.
+        assert_eq!(search_paths(&state, "-cafe", false).len(), 0);
+    }
+
+    /// Issue #44's reproducer queries over the committed dogfood vault,
+    /// `docs/silica` itself.
+    #[test]
+    fn search_falls_back_on_the_dogfood_vault_queries() {
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docs/silica");
+        let state = VaultState::load(&root).unwrap();
+
+        // * The issue recorded `silica` -> 7; the claims below hold for
+        //   whatever the committed vault answers, as parity and non-zero.
+        let lower = search_paths(&state, "silica", false);
+        assert!(!lower.is_empty(), "the vault holds Silica notes");
+        assert_eq!(
+            search_paths(&state, "Silica", false),
+            lower,
+            "case must not change the result set"
+        );
+        assert_eq!(
+            search_paths(&state, "/silica/", false),
+            lower,
+            "regex-only query must match what the term matches"
+        );
+        assert_eq!(
+            search_paths(&state, "\"silica\"", false),
+            lower,
+            "phrase query must match what the term matches"
+        );
+        assert!(
+            !search_paths(&state, "[tags]", false).is_empty(),
+            "property-only query must fall back"
+        );
+        assert!(
+            !search_paths(&state, "a", false).is_empty(),
+            "single-character term must fall back"
+        );
+        // * Match case scopes the query: the sensitive count is its own,
+        //   and it is not zero.
+        let sensitive = search_paths(&state, "match-case:silica", true);
+        assert!(!sensitive.is_empty(), "match-case must fall back");
+        assert!(
+            sensitive.iter().all(|p| lower.contains(p)),
+            "case-sensitive matches are a subset of the case-insensitive ones"
+        );
+        // * The refusal path kept working before the fix and must now.
+        assert_eq!(search_paths(&state, "-silica", false).len(), 1);
+    }
+
+    /// The result paths of one search, sorted; `run_search` already
+    /// returns them in collation order.
+    fn search_paths(state: &VaultState, query: &str, match_case: bool) -> Vec<String> {
+        let mut tree = parse(query);
+        if match_case {
+            tree = Query::CaseSensitive(Box::new(tree));
+        }
+        let search = Search::from_query(tree).expect("query compiles");
+        let mut paths: Vec<String> = run_search(&search, state)
+            .into_iter()
+            .map(|f| f.path)
+            .collect();
+        paths.sort();
+        paths
     }
 }

@@ -23,6 +23,8 @@
 
 use std::fmt::Write;
 
+use crate::normalize::terms;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Field {
     /// `file:` — the file name.
@@ -564,18 +566,20 @@ impl Parser {
     }
 }
 
-/// Extract content search terms from a query if it's safe to use AND
-/// semantics over the term index. Returns `None` when the query has `OR`,
-/// `NOT`, field scoping, or regex — those fall back to a full scan.
+/// Extract content search terms from a query if the term index can
+/// answer it. Returns `None` when it cannot — `OR`, `NOT`, field scoping,
+/// regex, case scoping, a property node, or a bare term the index never
+/// stores — because those fall back to a full scan, never to zero
+/// results.
 ///
 /// `All` of bare `Text`/`Exact` terms is safe: a file must contain every
 /// term, so intersecting posting lists is a correct superset filter. The
 /// full matcher still runs on every candidate, so false positives are
 /// harmless; false negatives are the only risk, avoided by refusing
-/// complex queries.
+/// every query shape the index cannot answer.
 pub fn index_terms(query: &Query) -> Option<Vec<String>> {
     match query {
-        Query::Text(s) | Query::Exact(s) => Some(vec![s.clone()]),
+        Query::Text(s) | Query::Exact(s) => term_keys(s),
         Query::All(children) => {
             let mut terms = Vec::new();
             for c in children {
@@ -584,8 +588,21 @@ pub fn index_terms(query: &Query) -> Option<Vec<String>> {
             }
             Some(terms)
         }
-        Query::Not(_) | Query::Any(_) | Query::Field(_, _) => None,
-        _ => Some(Vec::new()),
+        _ => None,
+    }
+}
+
+/// The index keys one bare term can be answered by: its folded runs,
+/// which intersect the way the matcher requires a phrase's words to
+/// appear together. `None` when the term holds no run of two characters
+/// or more (`a`, `c++`, `-`) — the index never stores those, so only the
+/// matcher can answer the term.
+fn term_keys(term: &str) -> Option<Vec<String>> {
+    let keys = terms(term);
+    if keys.is_empty() {
+        None
+    } else {
+        Some(keys)
     }
 }
 
@@ -595,6 +612,61 @@ mod tests {
 
     fn text(s: &str) -> Query {
         Query::Text(s.into())
+    }
+
+    #[test]
+    fn terms_fold_lowercase_and_drop_short_runs() {
+        assert_eq!(
+            terms("Hello, WORLD! foo-bar 42 x"),
+            vec!["hello", "world", "foo", "bar", "42"]
+        );
+        assert_eq!(terms("a I x at in"), vec!["at", "in"]);
+        // * The matcher folds both sides, so the index basis does too.
+        assert_eq!(terms("CAFÉ"), vec!["cafe"]);
+        assert_eq!(terms("straße"), vec!["strasse"]);
+        // * Pure punctuation holds no run to index.
+        assert_eq!(terms("- / ++"), Vec::<String>::new());
+    }
+
+    #[test]
+    fn index_terms_answers_only_what_the_index_can() {
+        // * A plain term folds to the index's basis: case and accents
+        //   never make it unanswerable.
+        assert_eq!(index_terms(&parse("Silica")), Some(vec!["silica".into()]));
+        assert_eq!(index_terms(&parse("café")), Some(vec!["cafe".into()]));
+        // * A phrase intersects its runs, as its words must co-occur.
+        assert_eq!(
+            index_terms(&parse("\"fox note\"")),
+            Some(vec!["fox".into(), "note".into()])
+        );
+        assert_eq!(
+            index_terms(&parse("Silica \"fox note\"")),
+            Some(vec!["silica".into(), "fox".into(), "note".into()])
+        );
+        // * Everything the index cannot answer refuses, so `run_search`
+        //   falls back to a full scan instead of answering zero.
+        for query in [
+            "silica OR cafe",
+            "-silica",
+            "tag:foo",
+            "content:foo",
+            "/silica/",
+            "match-case:silica",
+            "ignore-case:silica",
+            "[tags]",
+            "[status:done]",
+            "[empty:null]",
+            "[flag:true]",
+            "[rating:>5]",
+            "a",
+            "c++",
+        ] {
+            assert_eq!(
+                index_terms(&parse(query)),
+                None,
+                "query {query:?} must fall back to the matcher"
+            );
+        }
     }
 
     #[test]
