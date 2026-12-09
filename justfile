@@ -137,6 +137,10 @@ index vault:
 fmt:
     cargo fmt --all
 
+# Check the workspace is rustfmt-clean, as the CI fmt job does
+fmt-check:
+    cargo fmt --all --check
+
 # Lint the workspace, tests included
 clippy:
     cargo clippy --workspace --all-targets

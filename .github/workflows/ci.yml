@@ -52,6 +52,23 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
 
+  fmt:
+    name: formatting
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # rustfmt is the only gate that keeps the checked-in code rustfmt-clean:
+      # with no job here the drift that issue #45 recorded is invisible until
+      # someone runs `cargo fmt --all --check` by hand. No build dependencies,
+      # so this stays the cheapest job in the workflow.
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: Format check
+        run: cargo fmt --all --check
+
   gui:
     name: gui end-to-end (linux, xvfb)
     runs-on: ubuntu-latest

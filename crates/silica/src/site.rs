@@ -1045,19 +1045,29 @@ mod tests {
             !html.to_ascii_lowercase().contains("data:text/html"),
             "data:text/html survived: {html}"
         );
-    
     }
 
     #[test]
     fn the_stylesheet_covers_callouts_code_tables_and_footnotes() {
         let style = STYLE;
         for selector in [
-            ".callout", ".callout-title", ".callout-content",
-            ".task-list-item", ".task-list-item-checkbox",
-            ".footnotes", ".footnote-ref", ".footnote-link",
-            "pre", "code", "table", "th, td",
-            "h1", "h2", "h3",
-            ".mermaid", ".mermaid-diagram",
+            ".callout",
+            ".callout-title",
+            ".callout-content",
+            ".task-list-item",
+            ".task-list-item-checkbox",
+            ".footnotes",
+            ".footnote-ref",
+            ".footnote-link",
+            "pre",
+            "code",
+            "table",
+            "th, td",
+            "h1",
+            "h2",
+            "h3",
+            ".mermaid",
+            ".mermaid-diagram",
         ] {
             assert!(
                 style.contains(selector),
@@ -1067,6 +1077,4 @@ mod tests {
         // Dark-mode override exists.
         assert!(style.contains("@media (prefers-color-scheme: dark)"));
     }
-
 }
-

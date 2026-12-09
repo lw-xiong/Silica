@@ -1256,11 +1256,7 @@ impl Editor {
     }
 
     /// `editor:clear-formatting`: the markers inside the selection go.
-    pub fn clear_formatting(
-        &mut self,
-        window: Option<&mut Window>,
-        cx: &mut Context<Self>,
-    ) {
+    pub fn clear_formatting(&mut self, window: Option<&mut Window>, cx: &mut Context<Self>) {
         if self.buf.clear_formatting() {
             self.after_edit(window, cx, None);
         }
@@ -2568,19 +2564,31 @@ impl Editor {
             "highlighter",
             E::ToggleHighlight,
         ));
-        items.push(item(t("Toggle highlight red"), "highlighter", E::ToggleHighlightRed));
+        items.push(item(
+            t("Toggle highlight red"),
+            "highlighter",
+            E::ToggleHighlightRed,
+        ));
         items.push(item(
             t("Toggle highlight orange"),
             "highlighter",
             E::ToggleHighlightOrange,
         ));
-        items.push(item(t("Toggle highlight yellow"), "highlighter", E::ToggleHighlightYellow));
+        items.push(item(
+            t("Toggle highlight yellow"),
+            "highlighter",
+            E::ToggleHighlightYellow,
+        ));
         items.push(item(
             t("Toggle highlight green"),
             "highlighter",
             E::ToggleHighlightGreen,
         ));
-        items.push(item(t("Toggle highlight blue"), "highlighter", E::ToggleHighlightBlue));
+        items.push(item(
+            t("Toggle highlight blue"),
+            "highlighter",
+            E::ToggleHighlightBlue,
+        ));
         items.push(item(
             t("Toggle highlight purple"),
             "highlighter",
@@ -2691,17 +2699,18 @@ impl Editor {
                                     EditorEvent::ToggleHighlightOrange => {
                                         e.toggle_highlight(Some(HighlightColor::Orange), None, cx)
                                     }
-                                    EditorEvent::ToggleHighlightYellow => e
-                                        .toggle_highlight(Some(HighlightColor::Yellow), None, cx),
-                                    EditorEvent::ToggleHighlightGreen => e
-                                        .toggle_highlight(Some(HighlightColor::Green), None, cx),
-                                    EditorEvent::ToggleHighlightBlue => e
-                                        .toggle_highlight(Some(HighlightColor::Blue), None, cx),
-                                    EditorEvent::ToggleHighlightPurple => e.toggle_highlight(
-                                        Some(HighlightColor::Purple),
-                                        None,
-                                        cx,
-                                    ),
+                                    EditorEvent::ToggleHighlightYellow => {
+                                        e.toggle_highlight(Some(HighlightColor::Yellow), None, cx)
+                                    }
+                                    EditorEvent::ToggleHighlightGreen => {
+                                        e.toggle_highlight(Some(HighlightColor::Green), None, cx)
+                                    }
+                                    EditorEvent::ToggleHighlightBlue => {
+                                        e.toggle_highlight(Some(HighlightColor::Blue), None, cx)
+                                    }
+                                    EditorEvent::ToggleHighlightPurple => {
+                                        e.toggle_highlight(Some(HighlightColor::Purple), None, cx)
+                                    }
                                     EditorEvent::InsertWikilink => {
                                         // * Handled by typing [[ in the editor
                                     }
