@@ -26,7 +26,7 @@ There is no free tier, no paid tier, no license key, no activation and no accoun
 is nothing to buy, so there is nothing to refund.
 
 > **Warning** The no-warranty clause is not boilerplate here. Silica edits the files in your
-> vault in place, it is version 0.9.64, and it is a pre-1.0 editor. Keep a backup of
+> vault in place, it is version 0.9.73, and it is a pre-1.0 editor. Keep a backup of
 > any vault you open with it. If a bug of ours destroys a note, the license means the loss
 > is yours — so please do not let a vault exist only inside an editor this young.
 

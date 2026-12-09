@@ -4171,3 +4171,31 @@ any panic at all.
 
 Bump 0.9.72.
 
+## Unlinked mentions survive a closed tab, 2026-12-09
+
+`mention_sections` handed `backlinks::unlinked_incoming` the `VaultState::texts`
+map — the open-notes cache. The vault scan fills that map with every note at open
+(which is why a note nobody has opened still answers), but `close_tab` evicts a
+closed note's text so a long session does not leak, and the evicted note then went
+invisible: its bare-name mention of another note stopped answering in that note's
+Backlinks pane. The scan now walks the vault's file list and reads each note
+through `text_for`, the cache first and the file on disk second, which is what
+`run_search` does for the same reason; it already ran on the background executor,
+off the render path, so the extra reads never block a frame.
+
+The flashcards pane's header counted the queue *after* the card on screen had
+been taken off it, so a one-card vault read "0 due" while a card waited. The card
+on screen came off the queue and is still due, so the count is the queue plus it.
+
+Two e2e tests land with it. The unlinked one opens the mentioning note, closes its
+tab, opens the target and requires the row: it fails on the previous tree (the
+pane never names the note) and passes here. The flashcards one covers cards parsed
+from a note that is never opened and grading writing the review store to the vault
+root.
+
+The site's four manual pages said 0.9.64 and now say 0.9.73. The download
+addresses, the checksum example and the releases page still name 0.9.64 on
+purpose: those are the published archives, and a v0.9.73 tag has not been cut.
+
+Bump 0.9.73.
+

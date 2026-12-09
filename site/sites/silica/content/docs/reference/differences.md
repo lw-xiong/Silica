@@ -9,7 +9,7 @@ Three kinds of difference, kept apart because they mean different things: **not 
 **deliberately different**, and **not ever**.
 
 If you are deciding whether Silica can be your daily editor, this is the page to read. It is
-written against 0.9.64; the [release notes](/releases/) say what each version moved out of the
+written against 0.9.73; the [release notes](/releases/) say what each version moved out of the
 first list.
 
 ## Not yet

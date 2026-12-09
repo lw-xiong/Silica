@@ -65,7 +65,7 @@ live in your notes, that difference is felt hourly.
 
 ## Who it is for, today
 
-At version 0.9.64, honestly:
+At version 0.9.73, honestly:
 
 - Reading and searching a vault you maintain in Obsidian is a good fit now. So is browsing
   a large vault where a native reader is simply nicer, or wanting a second implementation to
