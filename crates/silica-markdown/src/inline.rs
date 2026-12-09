@@ -133,10 +133,14 @@ fn take_highlight_color(children: &mut Vec<Inline<'_>>) -> Option<HighlightColor
 }
 
 /// Joins adjacent text nodes so escapes and entities do not fragment runs.
+///
+/// The join is one forward pass carrying a write index: a run of N adjacent
+/// text nodes used to cost N `Vec::remove` calls, each shifting the tail, so a
+/// line of unmatched special bytes (one text node per byte) parsed in O(N^2)
+/// and froze the editor. Compaction with `swap` never moves data backwards.
 fn merge_text(nodes: &mut Vec<Inline<'_>>) {
-    let mut i = 0;
-    while i < nodes.len() {
-        match &mut nodes[i].kind {
+    for node in nodes.iter_mut() {
+        match &mut node.kind {
             InlineKind::Emphasis(c)
             | InlineKind::Strong(c)
             | InlineKind::Strikethrough(c)
@@ -146,23 +150,31 @@ fn merge_text(nodes: &mut Vec<Inline<'_>>) {
             | InlineKind::InlineFootnote(c) => merge_text(c),
             _ => {}
         }
-        if i + 1 < nodes.len()
-            && matches!(nodes[i].kind, InlineKind::Text(_))
-            && matches!(nodes[i + 1].kind, InlineKind::Text(_))
-        {
-            let next = nodes.remove(i + 1);
-            let InlineKind::Text(next_text) = next.kind else {
+    }
+    let mut w = 0;
+    for r in 0..nodes.len() {
+        let joins = w > 0
+            && matches!(nodes[r].kind, InlineKind::Text(_))
+            && matches!(nodes[w - 1].kind, InlineKind::Text(_));
+        if joins {
+            let end = nodes[r].span.end;
+            let taken = std::mem::replace(&mut nodes[r].kind, InlineKind::Text(Cow::Borrowed("")));
+            let InlineKind::Text(next_text) = taken else {
                 unreachable!()
             };
-            let cur = &mut nodes[i];
+            let cur = &mut nodes[w - 1];
             if let InlineKind::Text(t) = &mut cur.kind {
                 t.to_mut().push_str(&next_text);
             }
-            cur.span.end = next.span.end;
+            cur.span.end = end;
         } else {
-            i += 1;
+            if w != r {
+                nodes.swap(w, r);
+            }
+            w += 1;
         }
     }
+    nodes.truncate(w);
 }
 
 fn is_special(b: u8) -> bool {
@@ -864,13 +876,23 @@ impl<'a, 'o, 'c> Parser<'a, 'o, 'c> {
 
     /// Length of `[[...]]` starting at `start`, if well formed.
     fn scan_wikilink(&self, start: usize) -> Option<usize> {
-        let rest = &self.text[start + 2..self.end];
-        let close = rest.find("]]")?;
-        let body = &rest[..close];
-        if body.is_empty() || body.contains('\n') || body.contains("[[") {
-            return None;
+        let from = start + 2;
+        let b = self.text.as_bytes();
+        // * The body holds no line break and no second `[[`, so the search for
+        //   the closing `]]` stops there too. Scanning the whole remaining span
+        //   per `[` made a run of unmatched `[[` quadratic.
+        let mut i = from;
+        while i < self.end {
+            if b[i] == b'\n' || (b[i] == b'[' && b.get(i + 1) == Some(&b'[')) {
+                return None;
+            }
+            if b[i] == b']' && b.get(i + 1) == Some(&b']') {
+                let close = i - from;
+                return (close > 0).then_some(2 + close + 2);
+            }
+            i += 1;
         }
-        Some(2 + close + 2)
+        None
     }
 
     fn emit_wikilink(&mut self, start: usize, end: usize, embed: bool) {
@@ -881,16 +903,30 @@ impl<'a, 'o, 'c> Parser<'a, 'o, 'c> {
     }
 
     fn scan_footnote_ref(&self, start: usize) -> Option<usize> {
-        let rest = &self.text[start + 2..self.end];
-        let close = rest.find(']')?;
-        let label = &rest[..close];
-        if label.is_empty() || label.bytes().any(|b| b.is_ascii_whitespace() || b == b'[') {
-            return None;
+        let from = start + 2;
+        let b = self.text.as_bytes();
+        // * A label holds no whitespace and no `[`, so the search for its `]`
+        //   stops there too: scanning the whole remaining span per `[^` made a
+        //   run of unmatched `[^` quadratic.
+        let mut i = from;
+        while i < self.end {
+            let c = b[i];
+            if c == b']' {
+                let label = &self.text[from..i];
+                if label.is_empty() {
+                    return None;
+                }
+                if !self.cx.opts.quirks && !self.cx.footnote_labels.contains(&label) {
+                    return None;
+                }
+                return Some(2 + (i - from) + 1);
+            }
+            if c.is_ascii_whitespace() || c == b'[' {
+                return None;
+            }
+            i += 1;
         }
-        if !self.cx.opts.quirks && !self.cx.footnote_labels.contains(&label) {
-            return None;
-        }
-        Some(2 + close + 1)
+        None
     }
 
     fn close_bracket(&mut self) {

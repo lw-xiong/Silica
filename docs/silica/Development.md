@@ -4091,3 +4091,48 @@ as far as it goes: the only failure is the depth.
 The bound covers the tree the parser builds, and with it the two other recursions over the
 same shape: `Query::explain` walks the tree and `Query`'s own `Drop` unwinds the Box children,
 neither of which can now go deeper than the parse did. Bump 0.9.70.
+
+## Inline runs join in one pass, 2026-12-07
+
+A note whose one line is mostly characters the inline parser treats as special but cannot
+open a construct with — `&`, `<`, `[`, `!`, `#`, `%`, `^` — used to take minutes to parse.
+Each such byte became its own `InlineKind::Text` node, and `merge_text` in
+`crates/silica-markdown/src/inline.rs` joined the N nodes of a run with N `Vec::remove`
+calls, each one shifting every node after it. The join was O(N^2) in the number of nodes.
+The editor reparses a note on every keystroke, so a CSS or HTML snippet pasted into a note
+froze the app rather than slowing it down.
+
+`merge_text` now walks the vector once with a write index, appending each following text
+node into the node the index already holds and compacting with `swap`, so the join is O(N).
+Two scans had the same shape and are fixed beside it: `scan_wikilink` searched the whole
+remaining span for its closing `]]` and `scan_footnote_ref` for its `]`, once per
+unmatched `[`. Both now stop at the byte that already invalidates the body — a line break
+or a second `[[` for a wikilink, whitespace or a `[` for a footnote label — which is the
+same answer the whole-span search gave, because a body holding one of those is rejected.
+
+Measured on this host with the workspace's dev profile (`opt-level = 0`, dependencies at
+`opt-level = 2`), same build, inputs the issue named:
+
+| input | bytes | before | after |
+|---|---|---|---|
+| `&` × 5 000 | 5 000 | 15 ms | 3 ms |
+| `&` × 40 000 | 40 000 | 1080 ms | 25 ms |
+| `&` × 80 000 | 80 000 | 30 206 ms | 55 ms |
+| `[[` × 20 000 | 40 000 | 2848 ms | 16 ms |
+| `[[` × 40 000 | 80 000 | 38 045 ms | 30 ms |
+| `$a$` × 10 000, CommonMark options | 30 000 | 244 ms | 6 ms |
+| `&<[#%^!` × 2 870 | 20 090 | 267 ms | 10 ms |
+
+Accept and reject behaviour is unchanged. The rendered HTML of 880 inputs covering every
+unmatched construct shape, over the Obsidian, the CommonMark and the spec-only option
+sets, is byte-identical before and after the change, and the CommonMark suite and the
+1 009-note Obsidian corpus still pass. Two tests pin it: a wall of unmatched specials
+parses well inside a two-second bound (the quadratic join needed tens of seconds at
+twice the size), and the same wall still renders as one text run holding the source.
+
+Nothing else moved. The delimiter algorithm, the depth cap, the bracket stack and every
+option flag behave exactly as before; this is only how adjacent text nodes are joined and
+how far an unmatched bracket scans.
+
+Bump 0.9.71.
+
