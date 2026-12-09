@@ -444,7 +444,10 @@ impl TextBuffer {
     /// The class of the grapheme cluster starting at `at`, taken from the
     /// cluster's first character so that a combining accent counts as part
     /// of the letter it sits on rather than as punctuation of its own.
+    /// An offset past the end or inside another cluster is floored first,
+    /// exactly as the grapheme helpers below floor theirs.
     fn class_at(&self, at: usize) -> Option<u8> {
+        let at = floor_char_boundary(&self.text, at);
         self.text[at..].chars().next().map(char_class)
     }
 
@@ -456,7 +459,10 @@ impl TextBuffer {
     }
 
     /// Word-boundary scan: whitespace, then a run of one character class.
+    /// The offset is clamped first, so a caret byte past the end or inside
+    /// a cluster moves the word next to it instead of panicking.
     pub fn word_left(&self, from: usize) -> usize {
+        let from = self.clamp_offset(from);
         let mut i = from;
         while i > 0 && self.class_before(i) == Some(0) {
             i = self.prev_grapheme_boundary(i);
@@ -469,6 +475,7 @@ impl TextBuffer {
     }
 
     pub fn word_right(&self, from: usize) -> usize {
+        let from = self.clamp_offset(from);
         let mut i = from;
         let len = self.text.len();
         while i < len && self.class_at(i) == Some(0) {
@@ -482,6 +489,7 @@ impl TextBuffer {
     }
 
     pub fn word_at(&self, at: usize) -> Range<usize> {
+        let at = self.clamp_offset(at);
         let class_before = self.class_before(at);
         let class_after = self.class_at(at);
         // * Prefer the word the cursor is in or just after; whitespace selects itself.
@@ -2262,5 +2270,34 @@ mod tests {
         assert_eq!(buf.word_left(end), 4);
         assert_eq!(buf.word_right(4), end);
         assert_eq!(buf.word_at(5), 4..end);
+    }
+
+    /// A caret byte inside a multi-byte cluster must reach the word beside
+    /// it, not abort the process on the slice.
+    #[test]
+    fn word_helpers_take_an_offset_inside_a_cluster() {
+        // 1 + 4 + 1 + 1 + 3 + 1 bytes: byte 2 sits inside the emoji (1..5)
+        // and byte 8 sits inside the CJK character (7..10).
+        let buf = TextBuffer::from_file("a\u{1F600}b \u{4E00}c");
+        assert_eq!(buf.word_at(2), 1..5);
+        assert_eq!(buf.word_left(2), 0);
+        assert_eq!(buf.word_right(2), 5);
+        assert_eq!(buf.word_at(8), 7..11);
+        assert_eq!(buf.word_left(8), 5);
+        assert_eq!(buf.word_right(8), 11);
+    }
+
+    /// An offset past the end, or on an empty buffer, must floor to the
+    /// last boundary and answer "the word at the end" rather than panic.
+    #[test]
+    fn word_helpers_take_an_offset_past_the_end() {
+        let buf = TextBuffer::from_file("abc");
+        assert_eq!(buf.word_at(99), 0..3);
+        assert_eq!(buf.word_left(99), 0);
+        assert_eq!(buf.word_right(99), 3);
+        let empty = TextBuffer::new();
+        assert_eq!(empty.word_at(1), 0..0);
+        assert_eq!(empty.word_left(1), 0);
+        assert_eq!(empty.word_right(1), 0);
     }
 }

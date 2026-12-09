@@ -4030,3 +4030,25 @@ Undo history is untouched by this: `load` still drops it whole, and
 every recorded edit stores the clamped range it actually applied.
 
 Bump 0.9.67.
+
+## word motion takes a stale caret byte, 2026-12-07
+
+`word_at`, `word_left` and `word_right` sliced `self.text[at..]` with a
+raw byte offset, so a caret inside a multi-byte cluster or past the end of
+the text aborted the process. The grapheme helpers beside them already
+floored their argument, so the crate disagreed with itself.
+
+The offsets now clamp at the entry points and `class_at` floors its own,
+the way `floor_char_boundary` already does for the grapheme helpers:
+`word_at(2)` over `a😀b 中c` answers `1..5` (the emoji) instead of
+panicking, and an offset past the end answers the word at the end. Clamping
+was chosen over returning `None` because every caller asks for the word to
+move to — `word_left`/`word_right` feed the caret and `word_at` feeds the
+double-click selection — so a dropped word leaves the caret where it was
+rather than where the key meant, and `word_at`’s `Range` return type would
+have to change shape. The alternative, silently doing nothing on a stale
+offset, is what the app did before, and it crashed.
+
+Also fixed in passing: the site's Commands page counted **19** table
+commands where `TableCommand::from_id` offers **17**, recomputed from the
+data files. Bump 0.9.68.
