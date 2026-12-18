@@ -105,10 +105,9 @@ an independent, clean-room implementation and is not affiliated with Obsidian.
 ## Android companion
 
 The Android client lives in its own repository:
-**[lw-xiong/silica-android](https://github.com/lw-xiong/silica-android)** — the
-same relationship 9router-go uses between its gateway and companion repos:
-this repo is the protocol source of truth
-(`crates/silica-lan-sync/src/lib.rs`), the Android repo is the APK client.
+**[lw-xiong/silica-android](https://github.com/lw-xiong/silica-android)**. This
+repo ships the hub it pairs with — `crates/silica-lan-sync/src/lib.rs` is the
+protocol source of truth — and the Android repo ships the APK.
 
 <p align="center">
   <img src="docs/img/android/01-empty.png" alt="Android empty workspace" width="170">
