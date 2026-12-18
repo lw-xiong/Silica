@@ -131,9 +131,19 @@ protocol source of truth — and the Android repo ships the APK.
   6-digit code; save an edited note and it pushes automatically. No account,
   no subscription, no cloud, no Syncthing relay.
 - Kotlin, framework views, zero runtime dependencies, MIT.
-- **By the numbers** (POCO 21121210G, Android 14, vs md.obsidian 1.15.1 on
-  the same phone): **0.9 MB** release APK vs 17.0 MB; **~0.43 s** cold start
-  vs ~0.93–1.06 s; **~82 MB** PSS (10 MB Java + 7 MB native heap) vs ~88 MB.
+Measured on the test phone (POCO 21121210G, Android 14, HyperOS) against the
+Obsidian Android build installed on the same phone (md.obsidian 1.15.1):
+
+| | Silica for Android | Obsidian Android |
+|---|---|---|
+| APK size | **0.9 MB** release (938 KB; 1.2 MB debug = installed) | 17.0 MB (base + splits) |
+| Cold start (launch → first frame) | **~0.43 s** (426–442 ms, 3 runs, debug build) | ~0.93–1.06 s |
+| Memory (PSS, note open) | **~82 MB** total — ~10 MB Java heap, ~7 MB native heap; 44 MB is the graphics surface for a 1080×2400 screen | ~88 MB |
+| Runtime dependencies | **0** — no WebView, no JS engine | Capacitor WebView (3.4 MB JS + 595 KB CSS) |
+| Canvas, PDF, graph, live preview | native Kotlin views | WebView |
+
+Obsidian's APK is 4.7 MB of WebView code wrapped around the 13 MB desktop web
+app; this client is 0.9 MB of native Kotlin.
 
 Android screenshots, architecture and protocol docs: [docs/DEMOS.md](https://github.com/lw-xiong/silica-android/blob/main/docs/DEMOS.md),
 [docs/ARCHITECTURE.md](https://github.com/lw-xiong/silica-android/blob/main/docs/ARCHITECTURE.md),
@@ -186,6 +196,9 @@ synthetic vault of 20,000 notes, 2,000 attachments, 35.3 MB of Markdown:
 | Markdown parse (20k notes) | **95 ms** (~5 µs/note) | No perceptible delay |
 | HTML export (20k notes) | **2.29 s** (~8,746 notes/s) | Static site export |
 | Peak RSS (full 20k-note index) | **~198 MB** | Lightweight |
+
+Android companion comparison (0.9 MB APK, ~0.43 s cold start, ~82 MB PSS vs
+Obsidian's 17 MB / ~1 s / ~88 MB): see [Android companion](#android-companion).
 
 ```sh
 cargo run --release -p silica-bench -- generate /tmp/test-vault --notes 20000
