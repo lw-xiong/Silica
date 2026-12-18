@@ -150,7 +150,8 @@ Wi-Fi) and **Syncthing folder** (outlined secondary card, opens a folder Syncthi
 LAN Direct moves only changed plain files, never `workspace.json` or local version snapshots, and
 turns concurrent edits on both sides into conflict copies instead of overwriting either side.
 The transport is HTTP on the local network with the pairing code in `X-Silica-Token`; use it on a
-trusted LAN until a TLS transport is added.
+trusted LAN until a TLS transport is added. The Android companion app lives at
+[lw-xiong/silica-android](https://github.com/lw-xiong/silica-android).
 
 Version history is Silica's own store — snapshots taken on every save, the last 30 per note under `.obsidian/.silica-versions/`. It is deliberately separate from Obsidian Sync: a vault written only by Obsidian has no Silica history until Silica saves it once, and Silica never reads or writes Obsidian Sync's proprietary format. This is a design decision, not a gap.
 
