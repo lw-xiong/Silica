@@ -25,6 +25,7 @@ members = [
     "crates/silica-flashcards",
     "crates/silica-ai",
     "crates/silica-bench",
+    "crates/silica-lan-sync",
 ]
 
 [workspace.package]

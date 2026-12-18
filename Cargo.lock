@@ -6249,6 +6249,7 @@ dependencies = [
  "silica-control",
  "silica-flashcards",
  "silica-formats",
+ "silica-lan-sync",
  "silica-markdown",
  "silica-math",
  "silica-net",
@@ -6364,6 +6365,15 @@ dependencies = [
  "fancy-regex 0.16.2",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "silica-lan-sync"
+version = "0.9.73"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
 ]
 
 [[package]]

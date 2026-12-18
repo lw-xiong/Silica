@@ -214,6 +214,8 @@ struct Args {
     size: Option<(f32, f32)>,
     /// `hidden` (the default, Obsidian's on Linux) or `native`.
     frame: Option<String>,
+    /// Start the LAN Direct sync hub on the vault while the app runs.
+    lan_sync: bool,
 }
 
 /// `1400x900` as a width and a height; anything else leaves the default.
@@ -374,6 +376,7 @@ fn parse_args() -> Args {
         control: None,
         size: None,
         frame: None,
+        lan_sync: false,
     };
     let mut it = std::env::args().skip(1);
     while let Some(a) = it.next() {
@@ -412,6 +415,7 @@ fn parse_args() -> Args {
             "--control" => args.control = it.next().map(PathBuf::from),
             "--size" => args.size = it.next().as_deref().and_then(parse_size),
             "--frame" => args.frame = it.next(),
+            "--lan-sync" => args.lan_sync = true,
             _ if a.starts_with("obsidian://") => {
                 apply_obsidian_uri(&mut args, &a);
             }
@@ -536,6 +540,30 @@ pub fn bind_all_keys(cx: &mut App, registry: &CommandRegistry) {
 
 fn main() {
     let args = parse_args();
+    if args.lan_sync {
+        if let Some(root) = args.vault.clone() {
+            let port: u16 = std::env::var("SILICA_LAN_PORT")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(8787);
+            let token = std::env::var("SILICA_LAN_TOKEN").unwrap_or_else(|_| {
+                format!("{:06}", (silica_lan_sync::now_ms() / 1000) % 1_000_000)
+            });
+            let ip = silica_lan_sync::local_ip();
+            let _ = std::fs::create_dir_all(root.join(".obsidian"));
+            let cfg = serde_json::json!({"port": port, "token": token, "enabled": true});
+            let _ = std::fs::write(
+                root.join(".obsidian/lan-sync.json"),
+                serde_json::to_string_pretty(&cfg).unwrap(),
+            );
+            eprintln!("LAN Direct: address {ip}, port {port}, pairing code {token}");
+            std::thread::spawn(move || {
+                if let Err(e) = silica_lan_sync::serve(root, port, token) {
+                    eprintln!("LAN Direct failed: {e}");
+                }
+            });
+        }
+    }
     // * The theme comes from appearance.json and the key bindings from
     //   hotkeys.json; read both before the window opens so the first frame
     //   already has the right colors and keys.
@@ -1000,6 +1028,7 @@ mod tests {
             control: None,
             size: None,
             frame: None,
+            lan_sync: false,
         };
 
         let mut args = base.clone();

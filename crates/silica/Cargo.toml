@@ -26,6 +26,7 @@ silica-cache.workspace = true
 silica-commands.workspace = true
 silica-control.workspace = true
 silica-formats.workspace = true
+silica-lan-sync = { path = "../silica-lan-sync" }
 silica-search.workspace = true
 silica-suggest.workspace = true
 silica-templates.workspace = true

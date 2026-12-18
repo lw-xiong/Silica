@@ -131,6 +131,27 @@ Factual gaps versus Obsidian, tracked rather than hidden:
 
 Obsidian Sync, Publish, and the commercial services are Obsidian's products, not file formats; Silica has nothing to do with them. Any file-level sync (git, Syncthing, Dropbox) works because files are all Silica needs.
 
+## LAN Direct sync (desktop + Android companion)
+
+Silica can serve its vault to the Android app over the local network without any cloud account:
+
+```sh
+# alongside the app: starts the hub on the vault while Silica runs
+silica <vault> --lan-sync
+
+# or as a headless companion (also used by the Android tests)
+cargo run -p silica-lan-sync -- <vault> --port 8787
+```
+
+The hub prints the LAN address, port and a six-digit pairing code (also written to
+`.obsidian/lan-sync.json`). The Android app's **Sync** screen offers two explicit modes:
+**LAN Direct** (recommended: filled primary card, built into Silica, works offline on the same
+Wi-Fi) and **Syncthing folder** (outlined secondary card, opens a folder Syncthing already syncs).
+LAN Direct moves only changed plain files, never `workspace.json` or local version snapshots, and
+turns concurrent edits on both sides into conflict copies instead of overwriting either side.
+The transport is HTTP on the local network with the pairing code in `X-Silica-Token`; use it on a
+trusted LAN until a TLS transport is added.
+
 Version history is Silica's own store — snapshots taken on every save, the last 30 per note under `.obsidian/.silica-versions/`. It is deliberately separate from Obsidian Sync: a vault written only by Obsidian has no Silica history until Silica saves it once, and Silica never reads or writes Obsidian Sync's proprietary format. This is a design decision, not a gap.
 
 ## Deliberately different
