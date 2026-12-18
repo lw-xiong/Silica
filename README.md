@@ -130,7 +130,10 @@ protocol source of truth — and the Android repo ships the APK.
 - **LAN Direct sync + sync on save**: pair with the desktop hub using the
   6-digit code; save an edited note and it pushes automatically. No account,
   no subscription, no cloud, no Syncthing relay.
-- Kotlin, framework views, zero runtime dependencies, ~1 MB APK, MIT.
+- Kotlin, framework views, zero runtime dependencies, MIT.
+- **By the numbers** (POCO 21121210G, Android 14, vs md.obsidian 1.15.1 on
+  the same phone): **0.9 MB** release APK vs 17.0 MB; **~0.43 s** cold start
+  vs ~0.93–1.06 s; **~82 MB** PSS (10 MB Java + 7 MB native heap) vs ~88 MB.
 
 Android screenshots, architecture and protocol docs: [docs/DEMOS.md](https://github.com/lw-xiong/silica-android/blob/main/docs/DEMOS.md),
 [docs/ARCHITECTURE.md](https://github.com/lw-xiong/silica-android/blob/main/docs/ARCHITECTURE.md),
