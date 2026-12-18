@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/img/silica-logo.png" alt="Silica" width="260" height="260">
+  <img src="docs/img/silica-logo.png" alt="Silica" width="220" height="220">
 </p>
 
 <h1 align="center">Silica</h1>
@@ -10,61 +10,185 @@
   <img alt="Rust" src="https://img.shields.io/badge/100%25-Rust-E8590C?style=flat-square&logo=rust&logoColor=white">
   <img alt="Linux, Windows, macOS" src="https://img.shields.io/badge/Linux%20%7C%20Windows%20%7C%20macOS-2b2b2b?style=flat-square">
   <img alt="MIT" src="https://img.shields.io/badge/license-MIT-2b2b2b?style=flat-square">
-  <img alt="v0.9.72" src="https://img.shields.io/badge/status-early%20alpha%20v0.9.73-f2545b?style=flat-square">
+  <img alt="Android companion" src="https://img.shields.io/badge/Android-companion-3ddc84?style=flat-square">
+  <img alt="early alpha v0.9.73" src="https://img.shields.io/badge/status-early%20alpha%20v0.9.73-f2545b?style=flat-square">
 </p>
 
-Silica is a native desktop knowledge base written in Rust on GPUI. It opens an Obsidian vault exactly as it sits on disk: the same `.obsidian` configuration, the same Markdown dialect, the same `.canvas` and `.base` files. Nothing is imported or converted, and the vault folder is the only source of truth. Silica is an independent, clean-room implementation and is not affiliated with Obsidian.
+<p align="center">
+  <a href="#android-companion">Android companion</a> ·
+  <a href="#lan-direct-sync">LAN Direct sync</a> ·
+  <a href="#benchmarks">Benchmarks</a> ·
+  <a href="#crates">Crates</a> ·
+  <a href="#running-it">Running it</a> ·
+  <a href="#documentation">Documentation</a>
+</p>
 
-## Status
+Silica is a native desktop knowledge base written in Rust on GPUI. It opens an
+Obsidian vault exactly as it sits on disk — the same `.obsidian` configuration,
+the same Markdown dialect, the same `.canvas` and `.base` files — with nothing
+imported or converted. The vault folder is the only source of truth. Silica is
+an independent, clean-room implementation and is not affiliated with Obsidian.
 
-Reader and writer are substantially complete. All five development phases have landed, including phase 5 (plugins). `silica-markdown` parses CommonMark (all 652 spec examples) plus the GitHub extensions Obsidian uses into a single spanned tree with byte spans, and renders reading-view HTML that matches Obsidian on 1,008 of 1,009 corpus notes.
+<p align="center">
+  <img src="docs/img/app/workspace.png" alt="Silica workspace" width="760">
+</p>
 
-The app opens a real vault in a three-pane shell: Files, reading view, and side panes for Backlinks, Outgoing links, Tags, All properties, Outline, and live Graph view. The reading view also lists a note's backlinks at its bottom (↗ per linking note, click to open), toggleable with `backlink:toggle-backlinks-in-document`. Search supports grouping, sorting, copying results and term-index candidate pre-filtering; replace runs within the open note (~10 ms across 20,000 notes). The quick switcher, graph, command palette, and a Settings modal that writes are all present. Notes open in Live Preview or Source mode with find and replace, multiple cursors, auto-pairing, collapsible headings and lists, and autosave. Fenced code highlights in 80+ languages, through a Prism-compatible highlighter whose token names are the theme surface, and Live Preview renders task boxes, raw `<table>` blocks, and inline HTML elements the way the reading view does — a cursor anywhere in an element brings its source back, and what the overlay cannot draw (a script, an unclosed tag, a lone `<br>`) stays as source. The update-links prompt's **Always** answer rewrites links from then on without asking. Wikilinks (`[[`, `![[`) and tags (`#`) autocomplete against the vault's files, aliases, headings, tags, and block references. Clipboard images and dropped files save to the vault's attachment folder and insert embeds. A paste of copied rich text (`autoConvertHtml` on) is converted to Markdown the way Obsidian writes it — headings, lists, quotes, tables, code fences, `==highlight==` and `~~strike~~` all keep their shape. Frontmatter is an editable, typed properties table that rewrites only the lines it changes. The spellchecker (`editor:toggle-spellcheck`) reads a real Hunspell dictionary — the bundled SCOWL `en_US`, or the `spellcheckLanguages` setting's dictionaries when this machine has them — and a right-click on a misspelled word offers the dictionary's corrections and can add the word to the custom dictionary. Tabs can be linked: a right-click on a tab offers "Link with tab...", the next tab clicked joins it, and the tabs of a link follow each other to the file one of them opens. `graph:open-local` opens the
-open note's local graph in a split group of its own, as a tab linked with the note's tab, so the
-graph re-centres on the note you move to.
+## Highlights
 
-A `.canvas` opens in a canvas view; a `.pdf` opens in a native viewer with toolbar, sidebar, find bar, and full-text search indexing; Mermaid diagrams render through a pure-Rust engine; audio and video embeds play in the reading view; native voice notes record via microphone (`cpal`/`hound`) directly into the attachments directory; remote images load over HTTP; Ctrl+hovering a link previews the target inline; and file and folder rows drag between folders to move them. `$x$` and `$$x$$` typeset inline in reading view and Live Preview. The right dock's Flashcards tab reviews `#flashcard` cards from the vault on an SM-2 schedule (store at `<vault>/.silica-flashcards.json`), and its AI chat tab asks a local OpenAI-compatible endpoint about your notes, configured per send with `SILICA_AI_URL` / `SILICA_AI_MODEL` / `SILICA_AI_KEY` — the key stays in memory and is never logged or written to disk. The palette also gained the caret navigation commands (`editor:move-caret-*`, `editor:go-start/end`), word count for the open note, **Copy Obsidian URL** for the current file, line-number and readable-width toggles, `footnotes:open` and `file-recovery:open` for the right-dock panes, and `backlink:toggle-backlinks-in-document` for the note-bottom Backlinks section, `editor:focus`, `workspace:toggle-pin`, `app:show-release-notes`, `open-with-default-app:open`, `graph:animate`, `app:show-tab-switcher`, `app:show-debug-info`, and `workspace:export-pdf`. The main area splits into tab groups, and `workspace.json` records and restores named window layouts the way Obsidian does. Everything is bound through Obsidian's command ids, so a vault's `hotkeys.json` applies unchanged.
+**Reading and editing**
 
-Installed plugins in `.obsidian/plugins/` are classified as native, compatibility, or refused-with-reason. Compatibility plugins run in a per-plugin QuickJS host with a shimmed `app`; their commands appear in the palette and their settings tabs in Settings > Community plugins. A `silica.json` marker flags a native plugin targeting Silica itself.
+- Live Preview and Source mode with find/replace, multiple cursors,
+  auto-pairing, collapsible headings and lists, and autosave.
+- Obsidian's five development phases have landed, including plugins.
+  `silica-markdown` passes all 652 CommonMark spec examples plus the GitHub
+  extensions Obsidian uses; reading-view HTML matches Obsidian on 1,008 of
+  1,009 corpus notes.
+- Live Preview renders task boxes, raw `<table>` blocks and inline HTML like
+  the reading view; the cursor line reveals the source underneath.
+- Editable typed frontmatter properties table that rewrites only changed lines.
+- Syntax highlighting in 80+ languages via a Prism-compatible highlighter
+  (`silica-highlight`), Hunspell spellcheck with suggestions, rich-text paste
+  converted to Markdown the way Obsidian writes it.
 
-Every item in Obsidian's file explorer context menu now runs. **Merge entire file with...** is a three-way merge against the note on disk, with conflicts written as standard `<<<<<<<`/`=======`/`>>>>>>>` blocks rather than guessed away. **Open version history** lists the snapshots Silica records on every save — the last 30 per note, under `.obsidian/.silica-versions/` — and a restore lands in the buffer unsaved. **Open in new window** opens a popout, re-activating an existing one instead of duplicating it. **Show in system explorer** selects the file through D-Bus `FileManager1.ShowItems`, falling back to opening the containing folder. **Make a copy** on a folder copies the whole tree.
+**Navigation and workspace**
 
-The note composer gained its settings tab: "Text after extraction" (`link`/`embed`/`none`), a "Template file location" with `{{fromTitle}}`, `{{newTitle}}`, `{{date:FORMAT}}` and `{{content}}`, and "Confirm file merge". Merges join bodies with a blank line, blend two frontmatters into one (target keys first, source keys after, scalar clashes take the source's value, list clashes union), and wrap the source in the template when one is set. Extractions can land in an existing note by the same joint rule, and rewrites follow every link to the merged note.
+- Three-pane shell: Files, reading view, right-dock panes (Backlinks, Outgoing
+  links, Tags, All properties, Outline, Graph, Flashcards, AI chat, Footnotes,
+  File recovery).
+- Tabs and split groups; linked tabs follow each other to the opened file;
+  `workspace.json` records and restores named layouts.
+- Search with grouping, sorting, copy, term-index pre-filter and in-note
+  replace (~10 ms across 20,000 notes); quick switcher, graph (full screen and
+  side pane), command palette.
+- 316 Obsidian command ids and default hotkeys; a vault's `hotkeys.json`
+  applies unchanged. Settings modal writes.
 
-Reading view took the same pass: the properties block is editable there, text selects and copies, the inline title renames its file with link rewriting, and image embeds render inline mid-sentence instead of breaking the line. The view header's bookmark button bookmarks the open note through the same prompt as the palette. The file tree renames the same way: F2 or the row menu's **Rename...** turns the row's own label into the field — basename selected, click lands the caret, Enter rewrites links, and a name the filesystem refuses leaves the field open and says nothing.
+**Formats, embeds and media**
 
-`silica:export-site` publishes the vault as a static site in one command: every note renders to HTML through the same parser, links become relative URLs that work from disk with no server, attachments come along, and `index.html` is the note called README, index or Home.
+- `.canvas` (JSON Canvas 1.0) with viewport, edges, selection and undo.
+- `.pdf` in a native viewer: toolbar, sidebar, find bar, full-text indexing.
+- `$…$` and `$$…$$` TeX math typeset through a pure-Rust KaTeX-compatible
+  engine (`silica-math`); Mermaid diagrams through a pure-Rust engine.
+- Audio/video embeds, microphone voice notes into the attachments folder,
+  remote images over HTTP, inline link preview on Ctrl+hover, drag-to-move
+  files and folders, clipboard/dropped files saved to the attachments folder.
 
-> Keep a backup of any vault you open with it. Reading is well covered; editing is newer code against files you cannot get back. Until the round-trip gate is met, let Silica read a vault that matters and let Obsidian write it.
+**Vault tooling**
+
+- File-explorer menu: three-way **Merge entire file** (conflict blocks written
+  as `<<<<<<<`/`=======`/`>>>>>>>`), version history (last 30 snapshots per
+  note in `.obsidian/.silica-versions/`, restores land unsaved), open in new
+  window, show in system explorer, make a copy.
+- Note composer settings: extraction `link`/`embed`/`none`, template location
+  with `{{fromTitle}}`, `{{newTitle}}`, `{{date:FORMAT}}`, `{{content}}`,
+  confirm-merge; frontmatter blending and link rewriting.
+- Flashcards (`#flashcard`, SM-2, `.silica-flashcards.json`); local AI chat
+  against an OpenAI-compatible endpoint (`SILICA_AI_URL`, `SILICA_AI_MODEL`,
+  `SILICA_AI_KEY` — key kept in memory).
+- `silica:export-site` — the whole vault as a static site; `workspace:export-pdf`.
+- Installed plugins in `.obsidian/plugins/` are classified native /
+  compatible / refused; compatible ones run in a per-plugin QuickJS host.
+
+**Automation**
+
+- `--control <socket>`: newline-delimited JSON on a Unix socket — open notes,
+  run command ids, send keys/clicks, read back window state.
+- Two MCP servers ship in the workspace: `silica-mcp` (drives the app over the
+  control socket) and `silica-llm-mcp` (`llm_digest`, `llm_generate`,
+  `llm_models` against a local OpenAI-compatible model).
+
+> **Backup warning.** Keep a backup of any vault you open. Reading is well
+> covered; editing is newer code against files you cannot get back. Until the
+> round-trip gate is met, let Silica read a vault that matters and let Obsidian
+> write it.
+
+## Android companion
+
+The Android client lives in its own repository:
+**[lw-xiong/silica-android](https://github.com/lw-xiong/silica-android)** — the
+same relationship 9router-go uses between its gateway and companion repos:
+this repo is the protocol source of truth
+(`crates/silica-lan-sync/src/lib.rs`), the Android repo is the APK client.
+
+<p align="center">
+  <img src="docs/img/android/01-empty.png" alt="Android empty workspace" width="170">
+  <img src="docs/img/android/02-reading.png" alt="Android reading view" width="170">
+  <img src="docs/img/android/04-canvas.png" alt="Android canvas" width="170">
+  <img src="docs/img/android/12-schemes.png" alt="Android color schemes" width="170">
+</p>
+
+- **Obsidian-shaped native client**: tab strip, floating pill navbar, drawer
+  with file tree, quick switcher, command palette, tab switcher, full-text
+  search, live-preview editor, reading view with Linked mentions, graph.
+- **Rich blocks**: GFM tables, callouts (`> [!note]` …), `==highlight==`,
+  `#tags`, `![[embeds]]`, `$$…$$` math blocks (styled source), frontmatter.
+- **Canvas and PDF**: `.canvas` in a pannable/zoomable card renderer, `.pdf`
+  through Android's `PdfRenderer`; attachments listed in the drawer and synced
+  like any other vault file.
+- **Five color schemes** mirroring this app's `obsidian` dark and `moonstone`
+  light bases plus accent variants (Silica red, Obsidian violet, Moonstone
+  light, Magma, Pacific).
+- **LAN Direct sync + sync on save**: pair with the desktop hub using the
+  6-digit code; save an edited note and it pushes automatically. No account,
+  no subscription, no cloud, no Syncthing relay.
+- Kotlin, framework views, zero runtime dependencies, ~1 MB APK, MIT.
+
+Android screenshots, architecture and protocol docs: [docs/DEMOS.md](https://github.com/lw-xiong/silica-android/blob/main/docs/DEMOS.md),
+[docs/ARCHITECTURE.md](https://github.com/lw-xiong/silica-android/blob/main/docs/ARCHITECTURE.md),
+[docs/PROTOCOL.md](https://github.com/lw-xiong/silica-android/blob/main/docs/PROTOCOL.md).
+
+## LAN Direct sync
+
+Silica can serve its vault to the Android app over the local network with no
+cloud account:
+
+```sh
+# alongside the app: starts the hub on the vault while Silica runs
+silica <vault> --lan-sync
+
+# headless companion (also used by the Android tests)
+cargo run -p silica-lan-sync -- <vault> --port 8787
+```
+
+The hub prints the LAN address, port and a six-digit pairing code (also written
+to `.obsidian/lan-sync.json`). In the app: drawer → **Sync & hub**, enter
+address, port and code, **Connect**, then **Sync now**.
+
+- Transport: plain HTTP on the LAN with the pairing code in `X-Silica-Token` —
+  trusted LANs only until TLS lands.
+- Protocol v1: `GET /v1/ping`, `GET /v1/manifest`, `GET|PUT|DELETE /v1/file`,
+  with token auth on every request (full contract in
+  `crates/silica-lan-sync/src/lib.rs`).
+- Three-way sync against a persisted base: deletions propagate only when the
+  other side is unchanged; concurrent edits become
+  `name.sync-conflict-<timestamp>-phone.md` copies; transfers are sha256
+  verified and written atomically.
+- Excluded from sync: `.obsidian/workspace.json`, `.trash/`, version
+  snapshots, conflict copies; everything else — including `.pdf` and
+  `.canvas` attachments — moves.
+
+Version history is Silica's own store (snapshots on every save under
+`.obsidian/.silica-versions/`), deliberately separate from Obsidian Sync; a
+vault written only by Obsidian has no Silica history until Silica saves it
+once, and Silica never touches Obsidian Sync's format.
 
 ## Benchmarks
 
-Measured on a Lenovo Legion 5 (CachyOS, AMD Ryzen 5 4600H, 12 threads) with `crates/silica-bench` on a synthetic vault of 20,000 notes, 2,000 attachments, and 35.3 MB of Markdown:
+Lenovo Legion 5 (CachyOS, AMD Ryzen 5 4600H, 12 threads), `silica-bench` on a
+synthetic vault of 20,000 notes, 2,000 attachments, 35.3 MB of Markdown:
 
 | Metric | Measured | Target / Gate |
 | --- | --- | --- |
-| **Vault index** (scan + read + index + resolve) | **395 ms** cold, **265 ms** warm | < 2.00 s budget (**PASS**) |
-| **Search** (20k notes, term index + parallel match) | **~1 ms** for a term matching few notes; **~200 ms** for one matching 18,462 | Zero perceptible screen delay while typing |
-| **Markdown parse** (20k notes) | **95 ms** (~5 µs/note) | Zero perceptible screen delay |
-| **HTML export** (20k notes) | **2.29 s** (~8,746 notes/sec) | Standalone static site export |
-| **Memory** (peak RSS, full index of the 20k-note vault) | **~198 MB** | Lightweight footprint |
-
-All operations execute with zero perceptible latency — searches return as you type, index builds complete in under a second, and exports render thousands of notes per second.
-
-Run benchmarks yourself with `silica-bench`:
+| Vault index (scan + read + index + resolve) | **395 ms** cold, **265 ms** warm | < 2.00 s (**PASS**) |
+| Search (term index + parallel match) | **~1 ms** few hits; **~200 ms** for 18,462 hits | No perceptible delay |
+| Markdown parse (20k notes) | **95 ms** (~5 µs/note) | No perceptible delay |
+| HTML export (20k notes) | **2.29 s** (~8,746 notes/s) | Static site export |
+| Peak RSS (full 20k-note index) | **~198 MB** | Lightweight |
 
 ```sh
-# Generate a synthetic 20,000-note vault
 cargo run --release -p silica-bench -- generate /tmp/test-vault --notes 20000
-
-# Run all benchmarks sequentially
 cargo run --release -p silica-bench -- all /tmp/test-vault
-
-# Or run individual subcommands
-cargo run --release -p silica-bench -- index /tmp/test-vault
-cargo run --release -p silica-bench -- search /tmp/test-vault "needle"
-cargo run --release -p silica-bench -- parse /tmp/test-vault
-cargo run --release -p silica-bench -- export /tmp/test-vault /tmp/export-out
+# subcommands: index | search <term> | parse | export <out>
 ```
 
 ## Crates
@@ -72,26 +196,29 @@ cargo run --release -p silica-bench -- export /tmp/test-vault /tmp/export-out
 | Crate | Responsibility |
 | --- | --- |
 | `silica` | GPUI application: window, workspace shell, Live Preview, reading view |
-| `silica-vault` | A vault is a folder: scanning, file kinds, `.obsidian` config reads |
-| `silica-markdown` | Obsidian Flavored Markdown parsed into one spanned tree, HTML renderer |
+| `silica-vault` | Folder scanning, file kinds, `.obsidian` config reads |
+| `silica-markdown` | Obsidian Flavored Markdown into one spanned tree, HTML renderer |
 | `silica-cache` | Metadata cache and link resolution |
-| `silica-search` | Search query grammar, term index pre-filter, and parallel matcher |
+| `silica-search` | Query grammar, term-index pre-filter, parallel matcher |
 | `silica-text` | Editor text model: buffer, selections, undo, edit plans |
-| `silica-spell` | Hunspell dictionaries, the custom word list, and the words a note misspells |
+| `silica-spell` | Hunspell dictionaries, custom word list, misspelling checks |
 | `silica-suggest` | Autocompletion triggers, candidates, accepted-link writes |
 | `silica-templates` | Template placeholders and date formats |
-| `silica-formats` | On-disk formats: file kinds, `app.json`, JSON Canvas 1.0, Bases YAML |
-| `silica-bases` | The Bases expression language |
+| `silica-formats` | On-disk formats: file kinds, `app.json`, JSON Canvas, Bases YAML |
+| `silica-bases` | Bases expression language |
 | `silica-commands` | 316 command ids and default hotkeys |
 | `silica-canvas` | Canvas model: viewport, edges, selection, undo |
 | `silica-pdf` | PDF rendering (pages, outline, find bar) and full-text indexing |
-| `silica-math` | TeX math typesetting (KaTeX-compatible pure-Rust engine) |
-| `silica-highlight` | Prism.js tokenizer for fenced code blocks; theme token painting |
-| `silica-plugins` | QuickJS runtime host, shimmed Obsidian API, and plugin discovery |
-| `silica-net` | HTTP client abstraction and remote attachment / media fetcher |
+| `silica-math` | KaTeX-compatible pure-Rust TeX typesetting |
+| `silica-highlight` | Prism.js tokenizer for fenced code; theme token painting |
+| `silica-plugins` | QuickJS runtime host, shimmed Obsidian API, plugin discovery |
+| `silica-net` | HTTP client abstraction, remote attachment / media fetcher |
+| `silica-flashcards` | SM-2 flashcard store |
+| `silica-ai` | Local OpenAI-compatible chat endpoint client |
 | `silica-control` | Control socket protocol (`--control`) for IPC automation |
 | `silica-mcp` | Model Context Protocol server driving Silica via control socket |
-| `silica-llm-mcp` | Local LLM MCP server for digest, generate, and models |
+| `silica-llm-mcp` | Local LLM MCP server: digest, generate, models |
+| `silica-lan-sync` | LAN Direct hub: vault file server + pairing for the Android app |
 | `silica-bench` | Benchmark suite and synthetic vault generator |
 
 ## Running it
@@ -100,68 +227,58 @@ cargo run --release -p silica-bench -- export /tmp/test-vault /tmp/export-out
 cargo run --release -p silica -- "/path/to/vault"
 cargo run --release -p silica -- docs/silica-demo   # bundled demo vault
 cargo run --release -p silica -- "/path/to/vault" --control /run/user/1000/silica.sock
+cargo run --release -p silica -- "/path/to/vault" --lan-sync
 cargo test --workspace
 ```
 
-`--control` exposes the app on a Unix socket speaking newline-delimited JSON: open a note, run a command id, send keystrokes or clicks, read back the window's whole state.
+`--control` exposes the app on a Unix socket speaking newline-delimited JSON.
+Register the MCP server as
+`{"mcpServers": {"silica": {"command": "target/release/silica-mcp"}}}`.
+`silica-llm-mcp` reads `SILICA_LLM_URL` (default `http://127.0.0.1:11434/v1`);
+`SILICA_LLM_DIGEST_ROOT` bounds the files `llm_digest` may read (default: a
+`digest` folder beside the server's working directory; no unrestricted mode).
 
-Two Model Context Protocol servers ship with the workspace:
+## Documentation
 
-- `silica-mcp` launches Silica and drives it through the control socket, so an agent can open notes, run commands, and screenshot the app. Register it as `{"mcpServers": {"silica": {"command": "target/release/silica-mcp"}}}`.
-- `silica-llm-mcp` talks to a local OpenAI-compatible model server over
-  plain HTTP or TLS (`https://` URLs are encrypted via the OS trust store).
-  Its `llm_digest` tool reads a file here and returns only the model's
-  summary, so large logs never enter the caller's context.
-  `llm_generate` and `llm_models` round it out. Configure it with
-  `SILICA_LLM_URL` (default `http://127.0.0.1:11434/v1`); `SILICA_LLM_DIGEST_ROOT`
-  bounds the files `llm_digest` may read and defaults to a `digest` folder
-  next to the server's working directory (there is no unrestricted mode).
-
-## Graph View and Side Pane
-
-Silica's graph works both ways: as a full-screen view (`Ctrl+G`, `graph:open`) and as a side pane in the right dock (`silica:toggle-graph-pane`). When the graph is already open full screen, the dock tab shows a placeholder; when opened from the dock, it renders the live `GraphView` beside the note. The graph respects the core plugin's enabled state like any other pane.
+| Doc | Contents |
+| --- | --- |
+| [docs/silica/Specification.md](docs/silica/Specification.md) | Behaviour and formats: where Silica and Obsidian agree or diverge |
+| [docs/silica/Development.md](docs/silica/Development.md) | Build, test and contribution workflow |
+| [docs/silica/Plugins.md](docs/silica/Plugins.md) | Plugin classification, QuickJS host and API shim |
+| [docs/silica/GPUI Kit.md](docs/silica/GPUI%20Kit.md) | Shared GPUI widgets and conventions |
+| [docs/silica/Interaction probes.md](docs/silica/Interaction%20probes.md) | How Obsidian behaviour was measured and recorded |
+| [docs/silica/UI parity backlog.md](docs/silica/UI%20parity%20backlog.md) | Known UI-parity gaps |
+| [docs/silica-demo](docs/silica-demo) | Demo vault used by the README media |
+| [docs/img/app](docs/img/app) | Screenshots and recordings |
+| [silica-android docs](https://github.com/lw-xiong/silica-android/tree/main/docs) | Android client: demos, architecture, protocol, design |
+| [CLAUDE.md](CLAUDE.md) | Agent instructions, repo layout and conventions |
 
 ## Limitations
 
-Factual gaps versus Obsidian, tracked rather than hidden:
-
-- Math uses a KaTeX-compatible engine rather than MathJax; genuinely unsupported TeX still shows source in red. MathJax is a JavaScript engine and cannot run in Silica's native Rust/GPUI process; the KaTeX port covers the commands Obsidian uses most.
-- HTML is drawn where it can be drawn faithfully and left as source where it cannot. `<sup>` and `<sub>` render with raised/lowered baseline and reduced size; genuinely unsupported HTML tags stay as source.
-- Local video plays with sound (ffmpeg decodes the soundtrack through rodio) and seeking works via the skip-back/skip-forward buttons (±10 s) on the player bar; remote media opens in the system player.
-
-Obsidian Sync, Publish, and the commercial services are Obsidian's products, not file formats; Silica has nothing to do with them. Any file-level sync (git, Syncthing, Dropbox) works because files are all Silica needs.
-
-## LAN Direct sync (desktop + Android companion)
-
-Silica can serve its vault to the Android app over the local network without any cloud account:
-
-```sh
-# alongside the app: starts the hub on the vault while Silica runs
-silica <vault> --lan-sync
-
-# or as a headless companion (also used by the Android tests)
-cargo run -p silica-lan-sync -- <vault> --port 8787
-```
-
-The hub prints the LAN address, port and a six-digit pairing code (also written to
-`.obsidian/lan-sync.json`). The Android app's **Sync** screen offers two explicit modes:
-**LAN Direct** (recommended: filled primary card, built into Silica, works offline on the same
-Wi-Fi) and **Syncthing folder** (outlined secondary card, opens a folder Syncthing already syncs).
-LAN Direct moves only changed plain files, never `workspace.json` or local version snapshots, and
-turns concurrent edits on both sides into conflict copies instead of overwriting either side.
-The transport is HTTP on the local network with the pairing code in `X-Silica-Token`; use it on a
-trusted LAN until a TLS transport is added. The Android companion app lives at
-[lw-xiong/silica-android](https://github.com/lw-xiong/silica-android).
-
-Version history is Silica's own store — snapshots taken on every save, the last 30 per note under `.obsidian/.silica-versions/`. It is deliberately separate from Obsidian Sync: a vault written only by Obsidian has no Silica history until Silica saves it once, and Silica never reads or writes Obsidian Sync's proprietary format. This is a design decision, not a gap.
+- Math uses a KaTeX-compatible engine, not MathJax: genuinely unsupported TeX
+  still shows source in red.
+- HTML is drawn where it can be drawn faithfully and left as source where it
+  cannot (`<sup>`/`<sub>` render; unsupported tags stay source).
+- Local video plays with sound and ±10 s seeking; remote media opens in the
+  system player.
+- Android companion scope: math is styled monospace source, mermaid and inline
+  images are not rendered, canvas is read-only, PDF is view-only, and there is
+  no plugin support. It is a lean client, not the desktop feature set.
+- Obsidian Sync and Publish are Obsidian's products, not file formats. Any
+  file-level sync (git, Syncthing, Dropbox) works because files are all Silica
+  needs.
 
 ## Deliberately different
 
-- Frontmatter links are rewritten in place: Silica replaces only the link text instead of re-serializing the whole block.
-- The command palette lists only runnable commands. The Hotkeys tab still lists all 284 ids so your bindings remain visible.
+- Frontmatter links rewrite in place: only the link text changes, never the
+  whole block.
+- The command palette lists only runnable commands; the Hotkeys tab lists all
+  284 ids so bindings stay visible.
 - Default font is Liberation Sans; `appearance.json` fonts override it.
-- Copying a folder leaves links inside the copies pointing at their originals. Rewriting `[[Plan]]` to `[[Plan 1]]` inside `Notes 1/` would make the copy describe files it does not own, so the copy is a snapshot rather than a second vault.
-- Merges and version restores land in the buffer unsaved, so either is reviewed before it overwrites anything.
+- Copying a folder leaves links inside the copies pointing at their originals
+  (the copy is a snapshot, not a second vault).
+- Merges and version restores land in the buffer unsaved, so they are reviewed
+  before overwriting anything.
 
 ## License
 
