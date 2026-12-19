@@ -329,7 +329,7 @@ impl SettingsView {
         items.push(heading("Font"));
         items.push(field(
             "Interface font",
-            "Set base font for all of Obsidian.",
+            "Set base font for all of Silica.",
             state,
             INTERFACE_FONT_FAMILY,
         ));
