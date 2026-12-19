@@ -1,6 +1,6 @@
 //! Page text for find: a `Device` that keeps the unicode of every glyph run and
-//! assembles it in content order, with a space on a horizontal gap and a
-//! newline on a vertical move.
+//! assembles it in content order, with a space on a gap along the run's own
+//! advance direction and a newline on a move across it.
 
 use hayro::hayro_interpret::font::{Glyph, GlyphRun};
 use hayro::hayro_interpret::hayro_cmap::BfString;
@@ -30,6 +30,9 @@ struct Placed {
     /// when the font has no advance for it.
     right: f64,
     y: f64,
+    /// The y of the advance's endpoint: with `right`, the direction the run
+    /// moves in, which on a rotated page is not horizontal.
+    ey: f64,
     /// The font size on the page, a yardstick for gaps.
     size: f64,
 }
@@ -65,15 +68,16 @@ impl<'a> Device<'a> for TextDevice {
                 Glyph::Outline(outline) => outline.advance_width().map(f64::from),
                 Glyph::Type3(_) => None,
             };
-            let right = match advance {
-                Some(advance) => (to_page * Point::new(advance, 0.0)).x,
-                None => origin.x + size / 2.0,
+            let endpoint = match advance {
+                Some(advance) => to_page * Point::new(advance, 0.0),
+                None => Point::new(origin.x + size / 2.0, origin.y),
             };
             self.glyphs.push(Placed {
                 text,
                 x: origin.x,
-                right,
+                right: endpoint.x,
                 y: origin.y,
+                ey: endpoint.y,
                 size,
             });
         }
@@ -133,13 +137,32 @@ fn assemble(glyphs: &[Placed]) -> String {
     for glyph in glyphs {
         if let Some(last) = previous {
             let size = last.size.max(glyph.size);
-            let moved_line = (glyph.y - last.y).abs() > size * 0.5;
-            let went_back = glyph.x < last.x - size;
-            if moved_line || went_back {
+            // * The pair is judged along the previous glyph's own advance
+            //   direction: on a rotated page the run steps along y and the
+            //   next line differs in x, the mirror of an upright page. With
+            //   no advance to read (Type3) the judgement stays horizontal.
+            let (ax, ay) = (last.right - last.x, last.ey - last.y);
+            let len = (ax * ax + ay * ay).sqrt();
+            let (dx, dy) = (glyph.x - last.x, glyph.y - last.y);
+            let moved_line = if len > 0.01 {
+                let along = (dx * ax + dy * ay) / len;
+                let perp = (dy * ax - dx * ay) / len;
+                along < -size || perp.abs() > size * 0.5
+            } else {
+                dy.abs() > size * 0.5 || dx < -size
+            };
+            if moved_line {
                 trim_trailing_space(&mut out);
                 out.push('\n');
-            } else if glyph.x - last.right > size * 0.15 && !ends_with_space(&out) {
-                out.push(' ');
+            } else {
+                let gap = if len > 0.01 {
+                    ((glyph.x - last.right) * ax + (glyph.y - last.ey) * ay) / len
+                } else {
+                    glyph.x - last.right
+                };
+                if gap > size * 0.15 && !ends_with_space(&out) {
+                    out.push(' ');
+                }
             }
         }
         if glyph.text.chars().all(char::is_whitespace) {
@@ -175,6 +198,20 @@ mod tests {
             x,
             right: x + 5.0,
             y,
+            ey: y,
+            size: 10.0,
+        }
+    }
+
+    /// A glyph whose advance points along +y, as on a page displayed after a
+    /// `/Rotate 90`: the run climbs the displayed page, lines differ in x.
+    fn vglyph(text: &str, x: f64, y: f64) -> Placed {
+        Placed {
+            text: text.to_string(),
+            x,
+            right: x,
+            y,
+            ey: y + 5.0,
             size: 10.0,
         }
     }
@@ -207,5 +244,39 @@ mod tests {
     #[test]
     fn empty_page() {
         assert_eq!(assemble(&[]), "");
+    }
+
+    #[test]
+    fn a_run_that_advances_along_y_stays_one_line() {
+        // * The steps here (5 at a 10 size) cross the old fixed y threshold
+        //   of half a size, which chopped rotated text into fragments.
+        let glyphs = vec![
+            vglyph("r", 60.0, 8.0),
+            vglyph("o", 60.0, 13.0),
+            vglyph("t", 60.0, 18.0),
+            vglyph("a", 60.0, 23.0),
+        ];
+        assert_eq!(assemble(&glyphs), "rota");
+    }
+
+    #[test]
+    fn vertical_runs_separate_lines_in_x() {
+        let glyphs = vec![
+            vglyph("u", 60.0, 0.0),
+            vglyph("p", 60.0, 6.0),
+            vglyph("d", 74.0, 0.0),
+            vglyph("n", 74.0, 6.0),
+        ];
+        assert_eq!(assemble(&glyphs), "up\ndn");
+    }
+
+    #[test]
+    fn a_space_opens_on_a_gap_along_the_y_run() {
+        let glyphs = vec![
+            vglyph("h", 60.0, 0.0),
+            vglyph("i", 60.0, 5.0),
+            vglyph("!", 60.0, 15.0),
+        ];
+        assert_eq!(assemble(&glyphs), "hi !");
     }
 }

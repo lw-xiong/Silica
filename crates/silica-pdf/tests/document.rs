@@ -126,6 +126,17 @@ fn blank_page_has_empty_text() {
 }
 
 #[test]
+fn rotated_text_page_extracts_whole_words() {
+    // * On a /Rotate 90 page the glyphs advance along the displayed y axis;
+    //   the assembler must judge lines along that direction or every letter
+    //   lands on its own line and nothing on the page is findable.
+    let doc = open("rotated-text.pdf");
+    assert_size(doc.page_size(0).unwrap(), 100.0, 200.0);
+    let text = doc.page_text(0).unwrap();
+    assert_eq!(text, "rotated one\nrotated two");
+}
+
+#[test]
 fn pages_fixture_renders_at_two_scales() {
     let doc = open("pages.pdf");
     let one = doc.render(0, 1.0).unwrap();
