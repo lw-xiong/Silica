@@ -1091,6 +1091,9 @@ impl Editor {
                     self.buf.anchor = at;
                 }
                 self.dragging = true;
+                // A click that lands the caret where it already was changes
+                // nothing the blink's key watches; show it all the same.
+                self.caret_blink.restart();
             }
         }
         cx.notify();

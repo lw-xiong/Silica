@@ -2175,11 +2175,9 @@ fn canvas_cards(json: &str) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// Searches a canvas the way Obsidian 1.15 does: the file itself with no
-/// content, for its name and path, and then each **text card** on its own,
-/// as if it were a note of its own text: a phrase, `line:`, `section:` and
-/// `block:` stay inside one card, and two words in two cards do not match.
-/// Groups' labels, file and link cards, edges and the JSON are not searched.
+/// Searches a canvas the way Obsidian 1.15 does, for its tests: the file
+/// itself with no content, and then each **text card** on its own.
+#[cfg(test)]
 pub fn canvas_result(
     search: &Search,
     path: &str,

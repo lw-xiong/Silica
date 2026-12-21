@@ -102,7 +102,7 @@ impl Blink {
     pub fn visible_at(&self, now: Instant) -> bool {
         match self.since {
             None => true,
-            Some(since) => half_cycles(since, now, self.cycle).is_multiple_of(2),
+            Some(since) => half_cycles(since, now, self.cycle) % 2 == 0,
         }
     }
 

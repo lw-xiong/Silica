@@ -910,7 +910,7 @@ pub struct VaultState {
     /// Search reads canvases card by card; without this a repeat query
     /// re-reads and re-parses every canvas's JSON. Dropped entries are
     /// re-read on the next search, the same way a note's text is.
-    pub(crate) canvas_cards: RwLock<HashMap<String, (u64, Arc<Vec<String>>)>>,
+    pub(crate) canvas_cards: RwLock<CanvasCards>,
     /// The config files Settings writes, behind locks for the same reason
     /// `property_types` is: a control changes one while the vault is open.
     app: RwLock<AppConfig>,
@@ -3845,6 +3845,9 @@ fn view_subscriptions(
         }),
     ]
 }
+
+/// A canvas path → its text cards and the mtime they were read at.
+pub(crate) type CanvasCards = HashMap<String, (u64, Arc<Vec<String>>)>;
 
 impl Workspace {
     pub fn new(root: Option<PathBuf>, window: &mut Window, cx: &mut Context<Self>) -> Workspace {
