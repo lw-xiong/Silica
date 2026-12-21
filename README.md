@@ -11,7 +11,7 @@
   <img alt="Linux, Windows, macOS" src="https://img.shields.io/badge/Linux%20%7C%20Windows%20%7C%20macOS-2b2b2b?style=flat-square">
   <img alt="MIT" src="https://img.shields.io/badge/license-MIT-2b2b2b?style=flat-square">
   <img alt="Android companion" src="https://img.shields.io/badge/Android-companion-3ddc84?style=flat-square">
-  <img alt="early alpha v0.9.73" src="https://img.shields.io/badge/status-early%20alpha%20v0.9.73-f2545b?style=flat-square">
+  <img alt="release v1.0.0" src="https://img.shields.io/badge/status-release%20v1.0.0-E8590C?style=flat-square">
 </p>
 
 <p align="center">
@@ -38,7 +38,10 @@ an independent, clean-room implementation and is not affiliated with Obsidian.
 **Reading and editing**
 
 - Live Preview and Source mode with find/replace, multiple cursors,
-  auto-pairing, collapsible headings and lists, and autosave.
+  auto-pairing, collapsible headings and lists, and autosave. The caret blinks
+  on CodeMirror's cycle; `vimMode` in `app.json` turns on a full Vim key
+  engine — modes, counts, motions, operators, text objects, registers,
+  search and repeat.
 - Obsidian's five development phases have landed, including plugins.
   `silica-markdown` passes all 652 CommonMark spec examples plus the GitHub
   extensions Obsidian uses; reading-view HTML matches Obsidian on 1,008 of
@@ -58,9 +61,9 @@ an independent, clean-room implementation and is not affiliated with Obsidian.
 - Tabs and split groups; linked tabs follow each other to the opened file;
   `workspace.json` records and restores named layouts.
 - Search with grouping, sorting, copy, term-index pre-filter and in-note
-  replace (~10 ms across 20,000 notes); quick switcher, graph (full screen and
-  side pane), command palette.
-- 316 Obsidian command ids and default hotkeys; a vault's `hotkeys.json`
+  replace (~10 ms across 20,000 notes); canvases match card by card; quick
+  switcher, graph (full screen and side pane), command palette.
+- 322 command ids and default hotkeys; a vault's `hotkeys.json`
   applies unchanged. Settings modal writes.
 
 **Formats, embeds and media**
@@ -96,6 +99,10 @@ an independent, clean-room implementation and is not affiliated with Obsidian.
 - Two MCP servers ship in the workspace: `silica-mcp` (drives the app over the
   control socket) and `silica-llm-mcp` (`llm_digest`, `llm_generate`,
   `llm_models` against a local OpenAI-compatible model).
+- A vault that is the root of a Git worktree gets six commands in the palette
+  (copy status, copy diff, commit all changes, pull, push, commit-and-sync)
+  with timeouts, merge/rebase guards, and an automatic sync on an interval
+  from the vault's own Git config (`silica.autoSyncMinutes`).
 
 > **Backup warning.** Keep a backup of any vault you open. Reading is well
 > covered; editing is newer code against files you cannot get back. Until the
@@ -221,7 +228,7 @@ cargo run --release -p silica-bench -- all /tmp/test-vault
 | `silica-templates` | Template placeholders and date formats |
 | `silica-formats` | On-disk formats: file kinds, `app.json`, JSON Canvas, Bases YAML |
 | `silica-bases` | Bases expression language |
-| `silica-commands` | 316 command ids and default hotkeys |
+| `silica-commands` | 322 command ids and default hotkeys |
 | `silica-canvas` | Canvas model: viewport, edges, selection, undo |
 | `silica-pdf` | PDF rendering (pages, outline, find bar) and full-text indexing |
 | `silica-math` | KaTeX-compatible pure-Rust TeX typesetting |
@@ -234,6 +241,7 @@ cargo run --release -p silica-bench -- all /tmp/test-vault
 | `silica-mcp` | Model Context Protocol server driving Silica via control socket |
 | `silica-llm-mcp` | Local LLM MCP server: digest, generate, models |
 | `silica-lan-sync` | LAN Direct hub: vault file server + pairing for the Android app |
+| `silica-git` | Vault Git operations: status, diff, commit, pull, push, sync, auto-sync interval |
 | `silica-bench` | Benchmark suite and synthetic vault generator |
 
 ## Running it
