@@ -3398,10 +3398,10 @@ struct Prepaint {
     content_x: Pixels,
     /// Width of the line-number gutter when `show_line_number`; zero otherwise.
     line_number_gutter: Pixels,
-    /// Vertical indent-guide segments: `(x, top, height)`, painted when
-    /// `show_indent_guide` is on. One segment per tab level per indented
-    /// visible line.
-    indent_guides: Vec<(Pixels, Pixels, Pixels)>,
+    /// Vertical indent-guide segments: `(x, top, height, lit)`, painted when
+    /// `show_indent_guide` is on. One segment per indent unit per indented
+    /// visible line; `lit` marks the guide the caret's list item owns.
+    indent_guides: Vec<(Pixels, Pixels, Pixels, bool)>,
     /// Misspelled-word squiggly underlines: `(x, top, width)`,
     /// painted when `spellcheck` is on. One segment per misspelled word.
     spellcheck_words: Vec<(Pixels, Pixels, Pixels)>,
@@ -3503,10 +3503,18 @@ impl Element for EditorElement {
                 available
             };
             // * Reserve a gutter for line numbers when enabled; shift content
-            //   right so line numbers sit in the left margin.
+            //   right so line numbers sit in the left margin. The width is
+            //   the run of nines with the line count's digits, at the
+            //   proportions Obsidian measures (6.87 a digit, 8 of padding,
+            //   20 the floor, at the 16 px body).
             let gutter = if editor.show_line_number && count > 0 {
-                let digits = count.to_string().len().max(1);
-                px(16.) + digits as f32 * font_size * 0.6
+                let k = f32::from(font_size) / 16.0;
+                px(silica_text::gutter::gutter_width(
+                    silica_text::gutter::number_digits(count),
+                    6.87 * k,
+                    8.0 * k,
+                    20.0 * k,
+                ))
             } else {
                 px(0.)
             };
@@ -3960,24 +3968,30 @@ impl Element for EditorElement {
                 });
             let last_top = editor.last_top_line(window);
             let scrollbar = Scrollbar::layout(track, count, first, last_top, fits);
-            // * Indent guides: one vertical segment per tab level under each
-            //   indented visible line, at content_x + tab_size * level.
+            // * Indent guides: one vertical segment per indent unit under
+            //   each indented visible line — a unit is a tab or `tab_size`
+            //   columns of spaces — standing at the unit's own offset, and
+            //   the guide at the caret item's own depth painted brighter on
+            //   the lines of its subtree.
             let indent_guides = if editor.show_indent_guide {
-                let tab_size_px = font_size * editor.tab_size as f32;
+                let caret_line = editor.cursor().line;
+                let lit = silica_text::gutter::active_guide(
+                    |i| (i < editor.buf.line_count()).then(|| editor.buf.line_text(i)),
+                    caret_line,
+                    editor.tab_size,
+                );
                 let mut guides = Vec::new();
-                for (visible, _) in &lines {
+                for (visible, shaped) in &lines {
                     let text = editor.buf.line_text(visible.line);
-                    let mut tabs = 0usize;
-                    for ch in text.chars() {
-                        if ch == '\t' {
-                            tabs += 1;
-                        } else {
-                            break;
-                        }
-                    }
-                    for level in 0..tabs {
-                        let x = content_x + tab_size_px * (level + 1) as f32;
-                        guides.push((x, visible.top, visible.height()));
+                    let unwrapped = &shaped.line.unwrapped_layout;
+                    let lit_here = lit.as_ref().filter(|g| g.lines.contains(&visible.line));
+                    for (ix, start) in silica_text::gutter::indent_units(text, editor.tab_size)
+                        .into_iter()
+                        .enumerate()
+                    {
+                        let x = content_x + unwrapped.x_for_index(start);
+                        let lit = lit_here.is_some_and(|g| ix == g.level);
+                        guides.push((x, visible.top, visible.height(), lit));
                     }
                 }
                 guides
@@ -4077,10 +4091,13 @@ impl Element for EditorElement {
             //   painted behind the text.
             let mut guide = palette.muted;
             guide.a = 0.25;
-            for (x, top, height) in &prepaint.indent_guides {
+            let mut lit_guide = palette.text;
+            lit_guide.a = 0.35;
+            for (x, top, height, lit) in &prepaint.indent_guides {
+                let color = if *lit { lit_guide } else { guide };
                 window.paint_quad(fill(
                     Bounds::new(point(*x, bounds.origin.y + *top), size(px(1.), *height)),
-                    guide,
+                    color,
                 ));
             }
             // * Spellcheck squiggly underlines: draw a sine-wave path under
