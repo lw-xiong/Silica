@@ -144,3 +144,10 @@ opt-level = 0
 # gpui and its graphics stack are slow at opt-level 0; keep dependencies optimized in debug builds.
 [profile.dev.package."*"]
 opt-level = 2
+
+# Ship builds: link-time optimization sees across the workspace's crates on
+# the hot paths (parse, search match, index), and one codegen unit lets it
+# inline the whole call graph instead of splitting it sixteen ways.
+[profile.release]
+lto = "thin"
+codegen-units = 1
