@@ -53,6 +53,7 @@ use silica_markdown::{Block, BlockKind, Document, HighlightColor};
 use silica_spell::Speller;
 use silica_suggest::{self as suggest};
 use silica_text::table::{self, TableCommand};
+use silica_text::vim;
 use silica_text::{
     autopair, find, wrap, BlockInsert, Cursor, EditKind, LinePrefix, LinkSyntax, Sel, TextBuffer,
 };
@@ -731,13 +732,10 @@ pub struct Editor {
     /// Whether vertical indent guides are painted under indented lines
     /// (`showIndentGuide`).
     show_indent_guide: bool,
-    /// Whether Vim key bindings are active (`vimMode`). When on, the editor
-    /// starts in normal mode and keystrokes are Vim commands until `i` or
-    /// `a` enters insert mode; Escape returns to normal mode.
-    vim_mode: bool,
-    /// Whether the editor is currently in Vim insert mode. Only meaningful
-    /// when `vim_mode` is on.
-    vim_insert_mode: bool,
+    /// Vim's state while `vimMode` is on. Its normal, visual and
+    /// operator-pending modes take the keystrokes insert mode leaves alone;
+    /// `None` when the setting is off.
+    vim: Option<vim::Vim>,
     /// Whether spellchecking is on (`spellcheck`). When on, words not found
     /// in the dictionary are highlighted as misspelled.
     spellcheck: bool,
@@ -868,8 +866,7 @@ impl Editor {
             readable_line_length: true,
             show_line_number: false,
             show_indent_guide: true,
-            vim_mode: false,
-            vim_insert_mode: false,
+            vim: None,
             spellcheck: false,
             right_to_left: false,
             speller: Speller::shared(),
@@ -890,6 +887,10 @@ impl Editor {
     pub fn set_text(&mut self, name: impl Into<SharedString>, raw: String, cx: &mut Context<Self>) {
         self.name = name.into();
         self.buf.load(&raw);
+        // A note opens in normal mode.
+        if let Some(vim) = self.vim.as_mut() {
+            vim.reset();
+        }
         self.suggest = None;
         self.hover_preview = None;
         self.table_field = None;
@@ -985,10 +986,129 @@ impl Editor {
         self.show_indent_guide = on;
     }
 
+    /// `vimMode`: Vim key bindings. Turning them on starts in normal mode.
     pub fn set_vim_mode(&mut self, on: bool) {
-        self.vim_mode = on;
-        if !on {
-            self.vim_insert_mode = false;
+        if on == self.vim.is_some() {
+            return;
+        }
+        self.vim = on.then(vim::Vim::new);
+    }
+
+    /// The Vim mode's name for the status bar, when the mode is on.
+    pub fn vim_mode_name(&self) -> Option<&'static str> {
+        self.vim.as_ref().map(|v| match v.mode() {
+            vim::Mode::Normal => "normal",
+            vim::Mode::Insert => "insert",
+            vim::Mode::Visual => "visual",
+            vim::Mode::VisualLine => "visual-line",
+        })
+    }
+
+    /// Feeds one Vim key to the engine. `false` when the key is not Vim's:
+    /// the caller lets it fall through to the editor's own bindings.
+    fn vim_key(&mut self, key: vim::Key, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        struct Clip<'a>(&'a mut App);
+        impl vim::Host for Clip<'_> {
+            fn clipboard(&mut self) -> Option<String> {
+                self.0
+                    .read_from_clipboard()
+                    .and_then(|item| item.text())
+            }
+            fn set_clipboard(&mut self, text: &str) {
+                self.0
+                    .write_to_clipboard(ClipboardItem::new_string(text.to_string()));
+            }
+        }
+        if self.table_field.is_some() || self.property_field.is_some() || self.buf.marked.is_some()
+        {
+            return false;
+        }
+        let Some(mut vim) = self.vim.take() else {
+            return false;
+        };
+        let (first, last) = self.visible_line_range();
+        vim.page_lines = last.saturating_sub(first).max(2);
+        let out = vim.key(&mut self.buf, key, &mut Clip(cx));
+        let insert = vim.mode() == vim::Mode::Insert;
+        self.vim = Some(vim);
+        if !out.handled {
+            return false;
+        }
+        if out.edited {
+            self.after_edit(Some(window), cx, None);
+        } else {
+            self.unfold_at_cursor();
+            self.reveal_cursor(window);
+            cx.notify();
+        }
+        if !insert {
+            // The completion popup is for text being typed.
+            self.suggest = None;
+        }
+        match out.view {
+            Some(vim::View::Center) => {
+                self.pending_center = true;
+                self.reveal_cursor(window);
+            }
+            Some(vim::View::ToggleFold) => self.toggle_fold(cx),
+            Some(vim::View::FoldAll) => self.fold_all(cx),
+            Some(vim::View::UnfoldAll) => self.unfold_all(cx),
+            None => {}
+        }
+        true
+    }
+
+    /// A key no binding took. In Vim's normal and visual modes that is
+    /// nearly every key; in insert mode only `Ctrl-[` is Vim's.
+    fn vim_key_down(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(mode) = self.vim.as_ref().map(|v| v.mode()) else {
+            return;
+        };
+        let stroke = &ev.keystroke;
+        let mods = stroke.modifiers;
+        if mods.platform || mods.alt || mods.function {
+            return;
+        }
+        let one = |s: &str| {
+            let mut chars = s.chars();
+            match (chars.next(), chars.next()) {
+                (Some(c), None) => Some(c),
+                _ => None,
+            }
+        };
+        let key = if mods.control {
+            match one(&stroke.key) {
+                Some(c) => vim::Key::Ctrl(c.to_ascii_lowercase()),
+                None => return,
+            }
+        } else {
+            match stroke.key.as_str() {
+                "escape" => vim::Key::Esc,
+                "enter" => vim::Key::Enter,
+                "backspace" => vim::Key::Backspace,
+                "delete" => vim::Key::Delete,
+                "left" => vim::Key::Left,
+                "right" => vim::Key::Right,
+                "up" => vim::Key::Up,
+                "down" => vim::Key::Down,
+                "home" => vim::Key::Home,
+                "end" => vim::Key::End,
+                "space" => vim::Key::Char(' '),
+                name => match stroke.key_char.as_deref().and_then(one) {
+                    Some(c) => vim::Key::Char(c),
+                    None => match one(name) {
+                        Some(c) if mods.shift => vim::Key::Char(c.to_ascii_uppercase()),
+                        Some(c) => vim::Key::Char(c),
+                        None => return,
+                    },
+                },
+            }
+        };
+        if mode == vim::Mode::Insert && key != vim::Key::Ctrl('[') {
+            return;
+        }
+        if self.vim_key(key, window, cx) {
+            cx.stop_propagation();
         }
     }
 
@@ -1096,6 +1216,10 @@ impl Editor {
         self.smart_indent_list = smart_indent_list;
         self.use_tab = use_tab;
         self.tab_size = tab_size;
+        if let Some(vim) = self.vim.as_mut() {
+            vim.use_tab = use_tab;
+            vim.tab_size = tab_size;
+        }
     }
 
     /// `autoPairBrackets` and `autoPairMarkdown`, read from the vault's
@@ -1600,6 +1724,7 @@ impl Editor {
                 "regex": self.find.opts.regex,
             },
             "suggest": self.describe_suggest(),
+            "vim": self.vim_mode_name(),
         });
         if text {
             out["text"] = serde_json::Value::String(self.buf.text().to_string());
@@ -3781,124 +3906,22 @@ impl Element for EditorElement {
         window: &mut Window,
         cx: &mut App,
     ) {
-        // * Vim mode: when vim_mode is on and not in insert mode, keystrokes
-        //   are vim commands, not text input. Intercept them here so they never
+        // * Vim mode: when the engine is on and not in insert mode, keystrokes
+        //   are Vim commands, not text input. Intercept them here so they never
         //   reach the buffer's default input handler. This must run during
         //   paint, not prepaint: `on_key_event` asserts it is called from a
         //   paint pass.
         let editor_entity = self.editor.clone();
-        window.on_key_event(move |event: &KeyDownEvent, phase, _window, cx| {
+        window.on_key_event(move |event: &KeyDownEvent, phase, window, cx| {
             if phase != DispatchPhase::Bubble {
                 return;
             }
-            let editor = editor_entity.read(cx);
-            let vim_on = editor.vim_mode && !editor.vim_insert_mode;
-            let _ = editor;
-            if !vim_on {
+            if editor_entity.read(cx).vim.is_none() {
                 return;
             }
-            let key = event.keystroke.key.clone();
-            match key.as_str() {
-                "i" => {
-                    cx.stop_propagation();
-                    editor_entity.update(cx, |e, cx| {
-                        e.vim_insert_mode = true;
-                        cx.notify();
-                    });
-                }
-                "Escape" => {
-                    cx.stop_propagation();
-                    editor_entity.update(cx, |e, cx| {
-                        e.vim_insert_mode = false;
-                        cx.notify();
-                    });
-                }
-                "h" => {
-                    cx.stop_propagation();
-                    editor_entity.update(cx, |e, cx| {
-                        if e.buf.head > 0 {
-                            e.buf.head -= 1;
-                        }
-                        e.buf.anchor = e.buf.head;
-                        e.buf.mark_dirty();
-                        cx.notify();
-                    });
-                }
-                "l" => {
-                    cx.stop_propagation();
-                    editor_entity.update(cx, |e, cx| {
-                        e.buf.head = e.buf.head.saturating_add(1).min(e.buf.text().len());
-                        e.buf.anchor = e.buf.head;
-                        e.buf.mark_dirty();
-                        cx.notify();
-                    });
-                }
-                "j" => {
-                    cx.stop_propagation();
-                    editor_entity.update(cx, |e, cx| {
-                        let starts = e.buf.line_starts();
-                        let head = e.buf.head;
-                        let mut cur = 0usize;
-                        for (i, &s) in starts.iter().enumerate() {
-                            if s <= head {
-                                cur = i;
-                            } else {
-                                break;
-                            }
-                        }
-                        if cur + 1 < starts.len() {
-                            let line_start = starts[cur + 1];
-                            let line_end = if cur + 2 < starts.len() {
-                                starts[cur + 2]
-                            } else {
-                                e.buf.text().len()
-                            };
-                            let col = head - starts[cur];
-                            let new_head = line_start + e.buf.clamp_col(cur + 1, col);
-                            e.buf.head = new_head.min(line_end);
-                            e.buf.anchor = e.buf.head;
-                        }
-                        e.buf.mark_dirty();
-                        cx.notify();
-                    });
-                }
-                "k" => {
-                    cx.stop_propagation();
-                    editor_entity.update(cx, |e, cx| {
-                        let starts = e.buf.line_starts();
-                        let head = e.buf.head;
-                        let mut cur = 0usize;
-                        for (i, &s) in starts.iter().enumerate() {
-                            if s <= head {
-                                cur = i;
-                            } else {
-                                break;
-                            }
-                        }
-                        if cur > 0 {
-                            let line_start = starts[cur - 1];
-                            let line_end = starts[cur];
-                            let col = head - starts[cur];
-                            let new_head = line_start + e.buf.clamp_col(cur - 1, col);
-                            e.buf.head = new_head.min(line_end);
-                            e.buf.anchor = e.buf.head;
-                        }
-                        e.buf.mark_dirty();
-                        cx.notify();
-                    });
-                }
-                "x" => {
-                    cx.stop_propagation();
-                    editor_entity.update(cx, |e, cx| {
-                        e.buf.delete_forward();
-                        e.buf.mark_dirty();
-                        cx.notify();
-                    });
-                }
-                _ => {
-                    cx.stop_propagation();
-                }
-            }
+            editor_entity.update(cx, |e, cx| {
+                e.vim_key_down(event, window, cx);
+            });
         });
         let focus_handle = self.editor.read(cx).focus_handle.clone();
         window.handle_input(

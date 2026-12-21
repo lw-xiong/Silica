@@ -1061,6 +1061,30 @@ impl TextBuffer {
         !self.history.undo.is_empty()
     }
 
+    /// How many steps are on the undo stack, so a multi-edit command can
+    /// join them afterwards.
+    pub fn undo_depth(&self) -> usize {
+        self.history.undo.len()
+    }
+
+    /// Joins every undo step above `depth` into one, so a command made of
+    /// several edits (Vim's `cw` and the text typed after it) is undone
+    /// whole. The joined step no longer groups with later typing.
+    pub fn merge_undo_from(&mut self, depth: usize) {
+        if self.history.undo.len() < depth + 1 {
+            return;
+        }
+        let mut rest = self.history.undo.split_off(depth).into_iter();
+        let mut first = rest.next().expect("at least one step");
+        for group in rest {
+            first.edits.extend(group.edits);
+            first.after = group.after;
+            first.at = group.at;
+        }
+        first.kind = EditKind::Other;
+        self.history.undo.push(first);
+    }
+
     fn finish_history_step(&mut self) {
         self.marked = None;
         self.goal = None;
