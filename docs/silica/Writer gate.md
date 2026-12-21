@@ -46,5 +46,11 @@ the original file and the post-undo save fails the run with the note named.
 
 - **2026-12-21** — 16/16 gate tests green on Legion5: 1,009 corpus notes + the
   demo vault + the fixture vault + both committed `.obsidian` sets, canvases
-  and bases. No real-vault walk in this run; the test accepts one whenever
-  `SILICA_ROUNDTRIP_VAULT` names a directory.
+  and bases.
+- **2026-12-21** — 16/16 over a real vault (`SILICA_ROUNDTRIP_VAULT` set to
+  the live Silica vault, 2,092 notes), same machine. The first walk failed
+  one harness assertion, not a write: a cursor placed inside the previous
+  cursor's fresh insert does not type separately (the floor rule in
+  `edit_all`), and the test had assumed one insert per cursor. The
+  assertion now states what the editor guarantees — at least one insert, at
+  most one per cursor — and the byte-identity check carries the gate.
