@@ -2037,12 +2037,7 @@ pub fn inputs(meta: &CachedMetadata, text: &str) -> Inputs {
 pub fn run_search(search: &Search, state: &VaultState) -> Vec<FileResult> {
     let cache = state.cache();
     let texts = state.texts();
-    let times: HashMap<String, (u64, u64)> = state
-        .vault()
-        .files()
-        .iter()
-        .map(|f| (f.path.clone(), (f.mtime, f.ctime)))
-        .collect();
+    let times = state.file_index.read().unwrap_or_else(|e| e.into_inner());
     let files: Vec<(&str, &CachedMetadata)> = cache.files().collect();
 
     // * Term index: narrow the candidate set before the full matcher.
@@ -2094,7 +2089,10 @@ pub fn run_search(search: &Search, state: &VaultState) -> Vec<FileResult> {
                 .next()
                 .unwrap_or(path)
                 .trim_end_matches(".md");
-            let (mtime, ctime) = times.get(*path).copied().unwrap_or((0, 0));
+            let (mtime, ctime) = times
+                .get(*path)
+                .map(|f| (f.mtime, f.ctime))
+                .unwrap_or((0, 0));
             Some(FileResult {
                 path: path.to_string(),
                 name: name.to_string(),
