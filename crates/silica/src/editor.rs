@@ -736,6 +736,9 @@ pub struct Editor {
     /// operator-pending modes take the keystrokes insert mode leaves alone;
     /// `None` when the setting is off.
     vim: Option<vim::Vim>,
+    /// The caret's blink. Every paint frame asks it whether the caret is
+    /// drawn, and it wakes the view on the toggles in between.
+    caret_blink: crate::caret::CaretBlink,
     /// Whether spellchecking is on (`spellcheck`). When on, words not found
     /// in the dictionary are highlighted as misspelled.
     spellcheck: bool,
@@ -867,6 +870,7 @@ impl Editor {
             show_line_number: false,
             show_indent_guide: true,
             vim: None,
+            caret_blink: crate::caret::CaretBlink::default(),
             spellcheck: false,
             right_to_left: false,
             speller: Speller::shared(),
@@ -1002,6 +1006,32 @@ impl Editor {
             vim::Mode::Visual => "visual",
             vim::Mode::VisualLine => "visual-line",
         })
+    }
+
+    /// What the caret's blink watches: both selection ends, the other
+    /// cursors, the text's length and undo depth (an edit that leaves the
+    /// caret where it was still changes one of them), a mark, and the
+    /// caret of whichever inline field is open. A change to any of it
+    /// shows the caret and starts the blink over.
+    fn caret_key(&self) -> u64 {
+        let buf = &self.buf;
+        let extra: Vec<(usize, usize)> = buf.extra.iter().map(|s| (s.anchor, s.head)).collect();
+        crate::caret::key((
+            (
+                buf.head,
+                buf.anchor,
+                extra,
+                buf.len(),
+                buf.undo_depth(),
+                buf.marked.clone(),
+            ),
+            self.property_field
+                .as_ref()
+                .map(|f| (f.cursor, f.text.len())),
+            self.table_field
+                .as_ref()
+                .map(|c| (c.field.cursor, c.field.text.len())),
+        ))
     }
 
     /// Feeds one Vim key to the engine. `false` when the key is not Vim's:
@@ -3787,6 +3817,12 @@ impl Element for EditorElement {
                     ))
                 });
             if !focused {
+                cursor_quads.clear();
+            }
+            // The caret blinks while the editor has the keyboard in the
+            // active window, and any edit or move shows it again at once.
+            let caret_live = focused && window.is_window_active();
+            if caret_live && !editor.caret_blink.frame(editor.caret_key(), caret_live, cx) {
                 cursor_quads.clear();
             }
             let fits = scroll_line == 0

@@ -13,6 +13,7 @@ mod backlinks;
 mod bases;
 mod bookmarks;
 mod canvas;
+mod caret;
 mod chooser;
 mod clipboard_html;
 mod control;
