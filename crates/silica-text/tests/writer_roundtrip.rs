@@ -89,10 +89,27 @@ fn collect(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// The notes under test: the corpus, and a real vault when
+/// The notes under test: the corpus, the demo vault, and a real vault when
 /// `SILICA_ROUNDTRIP_VAULT` names one.
 fn notes_under_test() -> Vec<PathBuf> {
     let mut notes = corpus_notes();
+    // * The demo vault stands in every run: a second real, committed vault —
+    //   a field guide with embeds, a canvas and a base — so the gate never
+    //   rests on one corpus alone.
+    let demo = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .join("docs/silica-demo");
+    assert!(
+        demo.is_dir(),
+        "the demo vault is missing: {}",
+        demo.display()
+    );
+    let before = notes.len();
+    collect(&demo, &mut notes);
+    assert!(notes.len() > before, "no notes under {}", demo.display());
     if let Some(root) = std::env::var_os("SILICA_ROUNDTRIP_VAULT") {
         let root = PathBuf::from(root);
         assert!(
@@ -107,7 +124,92 @@ fn notes_under_test() -> Vec<PathBuf> {
         notes.extend(extra);
         assert!(notes.len() > before, "no notes under {}", root.display());
     }
+    notes.sort();
+    notes.dedup();
     notes
+}
+
+/// A fixture vault of the byte shapes a person's notes carry that neither
+/// the corpus nor the demo vault exercises: byte order marks per line
+/// ending, CRLF, mixed endings within one note, no final newline, combining
+/// marks, joined emoji, hand-written YAML of odd shapes, links to files that
+/// are not there. Written to `dir` and returned as the note paths.
+fn write_fixture_vault(dir: &Path) -> Vec<PathBuf> {
+    std::fs::create_dir_all(dir).unwrap();
+    let notes: &[(&str, &str)] = &[
+        // A BOM on a CRLF note.
+        ("bom-crlf.md", "\u{feff}# BOM CRLF\r\n\r\nbody text\r\n"),
+        // A BOM on an LF note.
+        ("bom-lf.md", "\u{feff}# BOM LF\n\nbody text\n"),
+        // No final newline, CRLF inside.
+        ("no-final-newline.md", "# No final newline\r\n\r\nends here\r"),
+        // Mixed endings in one note.
+        ("mixed-endings.md", "# Mixed\n\r\none line\nsecond\r\nthird\n"),
+        // Combining marks: an accented letter as base plus mark, and a
+        // joined emoji family. Deletion and caret motion step by grapheme,
+        // so a save must carry every byte through.
+        (
+            "combining-and-emoji.md",
+            "# Marks\n\né combined, 👨‍👩‍👧‍👦 joined, 🏳️‍🌈 flagged\n",
+        ),
+        // Hand-written YAML: single quotes, a flow list, a nested map, a
+        // number that looks like a version, a key with spaces.
+        (
+            "hand-yaml.md",
+            concat!(
+                "---\n",
+                "title: 'quoted title'\n",
+                "tags: [one, two]\n",
+                "'spaced key': value\n",
+                "version: 1.10.0\n",
+                "nested:\n",
+                "  inner: 2.50\n",
+                "  flag: true\n",
+                "---\n",
+                "body\n",
+            ),
+        ),
+        (
+            "missing-links.md",
+            "# Missing\n\n[[No Such Note]] and ![[also-missing.png]]\n",
+        ),
+        // A block id, a footnote and a callout: the writer rewrites around
+        // structures it parses.
+        (
+            "structures.md",
+            "# Structures\n\n> [!note] Headed\n> body\n\nfn.[^1]\n\n[^1]: the footnote\n\n- item ^block-id\n",
+        ),
+    ];
+    let mut out = Vec::new();
+    for (name, bytes) in notes {
+        let path = dir.join(name);
+        std::fs::write(&path, bytes).unwrap();
+        out.push(path);
+    }
+    out
+}
+
+#[test]
+fn the_fixture_vault_round_trips_byte_identically() {
+    let tmp = tempfile::tempdir().unwrap();
+    let notes = write_fixture_vault(&tmp.path().join("notes"));
+    assert!(notes.len() >= 8, "the fixture vault looks wrong");
+    for note in &notes {
+        let before = std::fs::read(note).unwrap();
+        let raw = String::from_utf8(before.clone()).unwrap();
+        let mut buf = TextBuffer::from_file(&raw);
+        check_invariants(&mut buf, note, "load");
+        drive_session(&mut buf, 0, note);
+        check_invariants(&mut buf, note, "session");
+        undo_all(&mut buf, note);
+        let saved = buf.file_contents();
+        assert_eq!(
+            saved.as_bytes(),
+            before.as_slice(),
+            "{} did not survive a week of edits byte-identically",
+            note.display()
+        );
+    }
 }
 
 /// The buffer's own invariants, checked after every step of a session: the

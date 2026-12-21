@@ -108,9 +108,13 @@ an independent, clean-room implementation and is not affiliated with Obsidian.
   from the vault's own Git config (`silica.autoSyncMinutes`).
 
 > **Backup warning.** Keep a backup of any vault you open. Reading is well
-> covered; editing is newer code against files you cannot get back. Until the
-> round-trip gate is met, let Silica read a vault that matters and let Obsidian
-> write it.
+> covered; editing is newer code against files you cannot get back. The
+> standing round-trip gate — `cargo test -p silica-text --test
+> writer_roundtrip`, documented in [docs/silica/Writer gate.md](docs/silica/Writer%20gate.md)
+> — proves the writer byte-identical over the 1,009-note corpus, the demo
+> vault, a fixture vault of hostile byte shapes and every config file, canvas
+> and base; add `SILICA_ROUNDTRIP_VAULT=/path/to/vault` to walk your own. The
+> week of mixed use in both apps is the part only time supplies.
 
 ## Android companion
 

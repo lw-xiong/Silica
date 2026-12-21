@@ -263,6 +263,22 @@ Started 2026-10-17. Gate: the vault round-trips byte-identical after a week
 of mixed use in both apps. The gate run opened on 2026-10-18, see
 [[#The gate run opens, 2026-10-18]].
 
+The standing part of the gate — the byte-identical round-trip harness — runs
+from the repository at any time, no week required:
+
+```
+cargo test -p silica-text --test writer_roundtrip
+```
+
+It walks the 1,009-note corpus, the demo vault and a fixture vault of the
+byte shapes people carry (BOMs, CRLF, mixed endings, no final newline,
+combining marks, joined emoji, hand-written YAML, links to missing files),
+and writes every config file, canvas and base in those vaults back
+byte-identically. `SILICA_ROUNDTRIP_VAULT=/path/to/vault` adds a real vault
+and its whole `.obsidian` set. What it covers and what it does not prove are
+written down in [[Writer gate]].
+
+
 | Writer item | Status |
 | --- | --- |
 | Source mode | done, see [[#Source editor, 2026-10-16]] |
