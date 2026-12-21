@@ -178,6 +178,11 @@ impl Rect {
 }
 
 /// The bounding box of some nodes, `None` for none.
+/// The box of one node: its position and size.
+fn node_box(n: &Node) -> Rect {
+    Rect::new(n.x, n.y, n.width, n.height)
+}
+
 pub fn bounds<'a>(nodes: impl IntoIterator<Item = &'a Node>) -> Option<Rect> {
     nodes.into_iter().map(Rect::of).reduce(|a, b| a.union(&b))
 }
@@ -807,6 +812,20 @@ impl Selection {
 
 // ---- edit operations with history ------------------------------------------------
 
+/// The axis a canvas layout operation works along.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Axis {
+    Horizontal,
+    Vertical,
+}
+
+/// Which extreme an align moves to along the axis.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AlignTo {
+    Min,
+    Max,
+}
+
 /// The canvas being edited: the data, what is selected, and an undo history
 /// of whole snapshots (a canvas is small; this keeps every operation one
 /// `commit`). Drags call the mutators every frame and `commit` once, at the
@@ -952,6 +971,216 @@ impl Scene {
     /// Bounding box of the selected nodes.
     pub fn selection_bounds(&self) -> Option<Rect> {
         bounds(self.selection.nodes.iter().filter_map(|id| self.node(id)))
+    }
+
+    // ---- the selection's layout (the Align and Arrange menus' work) ----
+
+    /// Moves every selected node so the named edge of its box sits at the
+    /// selection's extreme of that edge, along the axis: left to the smallest
+    /// left, right to the largest right, and so on. Nothing to align with
+    /// one node — a call with fewer than two selected nodes is a no-op.
+    pub fn align(&mut self, axis: Axis, to: AlignTo) {
+        let ids = self.selection.nodes.clone();
+        if ids.len() < 2 {
+            return;
+        }
+        let boxes: Vec<(String, Rect)> = ids
+            .iter()
+            .filter_map(|id| self.node(id).map(|n| (id.clone(), node_box(n))))
+            .collect();
+        let Some(first) = boxes.first() else {
+            return;
+        };
+        let (target_x, target_y) =
+            boxes
+                .iter()
+                .fold((first.1.x, first.1.y), |(min_x, min_y), (_, r)| {
+                    match (to, axis) {
+                        (AlignTo::Min, Axis::Horizontal) => (min_x.min(r.x), min_y),
+                        (AlignTo::Min, Axis::Vertical) => (min_x, min_y.min(r.y)),
+                        (AlignTo::Max, Axis::Horizontal) => (min_x.max(r.x + r.width), min_y),
+                        (AlignTo::Max, Axis::Vertical) => (min_x, min_y.max(r.y + r.height)),
+                    }
+                });
+        for (id, r) in &boxes {
+            let Some(node) = self.node_mut(id) else {
+                continue;
+            };
+            match (to, axis) {
+                (AlignTo::Min, Axis::Horizontal) => node.x = target_x,
+                (AlignTo::Min, Axis::Vertical) => node.y = target_y,
+                (AlignTo::Max, Axis::Horizontal) => node.x = target_x - r.width,
+                (AlignTo::Max, Axis::Vertical) => node.y = target_y - r.height,
+            }
+        }
+    }
+
+    /// Centers every selected node on the selection's center along `axis`.
+    pub fn align_center(&mut self, axis: Axis) {
+        let ids = self.selection.nodes.clone();
+        if ids.len() < 2 {
+            return;
+        }
+        let Some(all) = bounds(ids.iter().filter_map(|id| self.node(id))) else {
+            return;
+        };
+        let (cx, cy) = (all.x + all.width / 2.0, all.y + all.height / 2.0);
+        for id in &ids {
+            let Some(node) = self.node_mut(id) else {
+                continue;
+            };
+            let r = node_box(node);
+            if axis == Axis::Horizontal {
+                node.x = cx - r.width / 2.0;
+            } else {
+                node.y = cy - r.height / 2.0;
+            }
+        }
+    }
+
+    /// Lays the selected nodes in a row along the selection's vertical
+    /// center, in their left-to-right order, neighbouring edges touching.
+    /// One node is a no-op.
+    pub fn arrange_row(&mut self) {
+        let ids = self.selection.nodes.clone();
+        if ids.len() < 2 {
+            return;
+        }
+        let mut boxes: Vec<(String, Rect)> = ids
+            .iter()
+            .filter_map(|id| self.node(id).map(|n| (id.clone(), node_box(n))))
+            .collect();
+        boxes.sort_by_key(|(_, r)| (r.x as i64, r.y as i64));
+        let Some(all) = bounds(ids.iter().filter_map(|id| self.node(id))) else {
+            return;
+        };
+        let cy = all.y + all.height / 2.0;
+        let mut x = all.x;
+        for (id, r) in &boxes {
+            let Some(node) = self.node_mut(id) else {
+                continue;
+            };
+            node.x = x;
+            node.y = cy - r.height / 2.0;
+            x += r.width;
+        }
+    }
+
+    /// Lays the selected nodes in a column along the selection's horizontal
+    /// center, in their top-to-bottom order, neighbouring edges touching.
+    pub fn arrange_column(&mut self) {
+        let ids = self.selection.nodes.clone();
+        if ids.len() < 2 {
+            return;
+        }
+        let mut boxes: Vec<(String, Rect)> = ids
+            .iter()
+            .filter_map(|id| self.node(id).map(|n| (id.clone(), node_box(n))))
+            .collect();
+        boxes.sort_by_key(|(_, r)| (r.y as i64, r.x as i64));
+        let Some(all) = bounds(ids.iter().filter_map(|id| self.node(id))) else {
+            return;
+        };
+        let cx = all.x + all.width / 2.0;
+        let mut y = all.y;
+        for (id, r) in &boxes {
+            let Some(node) = self.node_mut(id) else {
+                continue;
+            };
+            node.y = y;
+            node.x = cx - r.width / 2.0;
+            y += r.height;
+        }
+    }
+
+    /// Lays the selected nodes in a grid, reading order, as many columns as
+    /// rows: cells as wide as the widest and as tall as the tallest of them,
+    /// the whole grid at the selection's top left.
+    pub fn arrange_grid(&mut self) {
+        let ids = self.selection.nodes.clone();
+        if ids.len() < 2 {
+            return;
+        }
+        let boxes: Vec<(String, Rect)> = ids
+            .iter()
+            .filter_map(|id| self.node(id).map(|n| (id.clone(), node_box(n))))
+            .collect();
+        let Some(all) = bounds(ids.iter().filter_map(|id| self.node(id))) else {
+            return;
+        };
+        let cols = (boxes.len() as f64).sqrt().ceil() as usize;
+        let cell_w = boxes.iter().map(|(_, r)| r.width).fold(0.0, f64::max);
+        let cell_h = boxes.iter().map(|(_, r)| r.height).fold(0.0, f64::max);
+        let mut boxes = boxes;
+        boxes.sort_by_key(|(_, r)| ((r.y - all.y) as i64, (r.x - all.x) as i64));
+        for (ix, (id, r)) in boxes.iter().enumerate() {
+            let Some(node) = self.node_mut(id) else {
+                continue;
+            };
+            let col = ix % cols;
+            let row = ix / cols;
+            node.x = all.x + col as f64 * cell_w + (cell_w - r.width) / 2.0;
+            node.y = all.y + row as f64 * cell_h;
+        }
+    }
+
+    /// Spreads the selected nodes along `axis` so the gaps between
+    /// neighbouring edges are equal, in their order along the axis. The
+    /// first and last stay where they are; with no slack there is nothing
+    /// to spread.
+    pub fn distribute(&mut self, axis: Axis) {
+        let ids = self.selection.nodes.clone();
+        if ids.len() < 3 {
+            return;
+        }
+        let mut boxes: Vec<(String, Rect)> = ids
+            .iter()
+            .filter_map(|id| self.node(id).map(|n| (id.clone(), node_box(n))))
+            .collect();
+        match axis {
+            Axis::Horizontal => boxes.sort_by_key(|(_, r)| (r.x as i64, r.y as i64)),
+            Axis::Vertical => boxes.sort_by_key(|(_, r)| (r.y as i64, r.x as i64)),
+        }
+        let (Some((_, first)), Some((_, last))) = (boxes.first(), boxes.last()) else {
+            return;
+        };
+        let total: f64 = match axis {
+            Axis::Horizontal => (last.x + last.width) - first.x,
+            Axis::Vertical => (last.y + last.height) - first.y,
+        };
+        let used: f64 = boxes
+            .iter()
+            .map(|(_, r)| {
+                if axis == Axis::Horizontal {
+                    r.width
+                } else {
+                    r.height
+                }
+            })
+            .sum();
+        let gap = (total - used) / (boxes.len() - 1) as f64;
+        if gap <= 0.0 {
+            return;
+        }
+        let mut cursor = match axis {
+            Axis::Horizontal => first.x,
+            Axis::Vertical => first.y,
+        };
+        for (id, r) in &boxes {
+            let Some(node) = self.node_mut(id) else {
+                continue;
+            };
+            match axis {
+                Axis::Horizontal => {
+                    node.x = cursor;
+                    cursor += r.width + gap;
+                }
+                Axis::Vertical => {
+                    node.y = cursor;
+                    cursor += r.height + gap;
+                }
+            }
+        }
     }
 
     // ---- mutators (call between `begin` and `commit`) ----

@@ -33,9 +33,10 @@ use render::*;
 use serde_json::{json, Value};
 use silica_canvas::{
     anchor, arrow_head, edge_ends, edge_path_points, edge_stub, facing_side, hit_edge, hit_handle,
-    hit_node, nodes_in, side_normal, snap, visible_nodes, Color, Handle, Point as CPoint, Rect,
-    Scene, Selection, Viewport, ARROW, BORDER_WIDTH, CARD_RADIUS, EDGE_HIT, EDGE_TOLERANCE,
-    EDGE_WIDTH, HANDLE, MIN_NODE, NUDGE, NUDGE_LARGE, WHEEL_ZOOM, ZOOM_MAX, ZOOM_MIN,
+    hit_node, nodes_in, side_normal, snap, visible_nodes, AlignTo, Axis, Color, Handle,
+    Point as CPoint, Rect, Scene, Selection, Viewport, ARROW, BORDER_WIDTH, CARD_RADIUS, EDGE_HIT,
+    EDGE_TOLERANCE, EDGE_WIDTH, HANDLE, MIN_NODE, NUDGE, NUDGE_LARGE, WHEEL_ZOOM, ZOOM_MAX,
+    ZOOM_MIN,
 };
 use silica_formats::canvas::{Canvas, Edge, Node, NodeType, Side};
 use std::sync::Arc;
@@ -708,6 +709,28 @@ impl CanvasView {
         self.edited(cx);
     }
 
+    /// One layout operation over the selection, as one undo step.
+    fn layout_selection(&mut self, axis: Axis, to: AlignTo, cx: &mut Context<Self>) {
+        self.scene.begin();
+        self.scene.align(axis, to);
+        self.scene.commit();
+        self.edited(cx);
+    }
+
+    fn layout_selection_center(&mut self, axis: Axis, cx: &mut Context<Self>) {
+        self.scene.begin();
+        self.scene.align_center(axis);
+        self.scene.commit();
+        self.edited(cx);
+    }
+
+    fn layout_selection_op(&mut self, op: impl FnOnce(&mut Scene), cx: &mut Context<Self>) {
+        self.scene.begin();
+        op(&mut self.scene);
+        self.scene.commit();
+        self.edited(cx);
+    }
+
     /// An arrow key moves the selection one grid step, Shift five, as
     /// Obsidian's view scope binds them.
     fn nudge(&mut self, dx: f64, dy: f64, cx: &mut Context<Self>) {
@@ -887,6 +910,20 @@ impl CanvasView {
                 self.edited(cx);
             }
             "group" => self.group_selection(&GroupSelection, window, cx),
+            "align-left" => self.layout_selection(Axis::Horizontal, AlignTo::Min, cx),
+            "align-center" => self.layout_selection_center(Axis::Horizontal, cx),
+            "align-right" => self.layout_selection(Axis::Horizontal, AlignTo::Max, cx),
+            "align-top" => self.layout_selection(Axis::Vertical, AlignTo::Min, cx),
+            "align-middle" => self.layout_selection_center(Axis::Vertical, cx),
+            "align-bottom" => self.layout_selection(Axis::Vertical, AlignTo::Max, cx),
+            "arrange-row" => self.layout_selection_op(|scene| scene.arrange_row(), cx),
+            "arrange-column" => self.layout_selection_op(|scene| scene.arrange_column(), cx),
+            "distribute-h" => {
+                self.layout_selection_op(|scene| scene.distribute(Axis::Horizontal), cx)
+            }
+            "distribute-v" => {
+                self.layout_selection_op(|scene| scene.distribute(Axis::Vertical), cx)
+            }
             "cut" => self.cut(&Cut, window, cx),
             "copy" => self.copy(&Copy, window, cx),
             "paste" => self.paste(&Paste, window, cx),
@@ -2257,6 +2294,47 @@ impl CanvasView {
                 ListItem {
                     id: "group",
                     label: t("Create group"),
+                },
+                SEP,
+                ListItem {
+                    id: "align-left",
+                    label: t("Align left"),
+                },
+                ListItem {
+                    id: "align-center",
+                    label: t("Align center"),
+                },
+                ListItem {
+                    id: "align-right",
+                    label: t("Align right"),
+                },
+                ListItem {
+                    id: "align-top",
+                    label: t("Align top"),
+                },
+                ListItem {
+                    id: "align-middle",
+                    label: t("Align middle"),
+                },
+                ListItem {
+                    id: "align-bottom",
+                    label: t("Align bottom"),
+                },
+                ListItem {
+                    id: "arrange-row",
+                    label: t("Arrange in a row"),
+                },
+                ListItem {
+                    id: "arrange-column",
+                    label: t("Arrange in a column"),
+                },
+                ListItem {
+                    id: "distribute-h",
+                    label: t("Distribute horizontal spacing"),
+                },
+                ListItem {
+                    id: "distribute-v",
+                    label: t("Distribute vertical spacing"),
                 },
                 SEP,
                 ListItem {

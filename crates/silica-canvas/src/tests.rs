@@ -1925,3 +1925,117 @@ fn control_points_reach_half_the_span_within_obsidians_bounds() {
     assert!(close(near.c1.x, 1147.0 + EDGE_REACH.0));
     assert!(close(near.c2.x, 1193.0 - EDGE_REACH.0));
 }
+
+// ---- the selection's layout -------------------------------------------------
+
+fn plain(id: &str, x: f64, y: f64, w: f64, h: f64) -> Node {
+    let mut n = Node::new(id, NodeType::Text, x, y, w, h);
+    n.text = Some(id.to_string());
+    n
+}
+
+fn selected(nodes: Vec<Node>) -> Scene {
+    let mut scene = Scene::new(canvas(nodes, Vec::new()));
+    let ids: Vec<String> = scene.canvas.nodes.iter().map(|n| n.id.clone()).collect();
+    scene.selection = Selection::only_node(&ids[0]);
+    for id in &ids[1..] {
+        scene.selection.nodes.push(id.clone());
+    }
+    scene
+}
+
+#[test]
+fn align_moves_every_box_to_the_extreme() {
+    let mut s = selected(vec![
+        plain("a", 0.0, 0.0, 100.0, 50.0),
+        plain("b", 200.0, 80.0, 60.0, 40.0),
+    ]);
+    s.align(Axis::Horizontal, AlignTo::Min);
+    assert_eq!(s.node("b").unwrap().x, 0.0, "left edges meet");
+    s.align(Axis::Horizontal, AlignTo::Max);
+    // The largest right edge after the first align is a's (100); b's left
+    // sits 60 before it.
+    assert!(
+        (s.node("b").unwrap().x - 40.0).abs() < 1e-9,
+        "right edges meet"
+    );
+    s.align(Axis::Vertical, AlignTo::Min);
+    assert_eq!(s.node("b").unwrap().y, 0.0);
+    s.align_center(Axis::Vertical);
+    let b = s.node("b").unwrap();
+    assert!(
+        (b.y - 5.0).abs() < 1e-9,
+        "centers on the selection's middle"
+    );
+}
+
+#[test]
+fn one_selected_node_is_a_layout_no_op() {
+    let mut s = Scene::new(canvas(vec![plain("a", 5.0, 5.0, 10.0, 10.0)], Vec::new()));
+    s.selection = Selection::only_node("a");
+    s.align(Axis::Horizontal, AlignTo::Min);
+    s.arrange_row();
+    s.distribute(Axis::Horizontal);
+    assert_eq!(s.node("a").unwrap().x, 5.0);
+}
+
+#[test]
+fn arrange_row_orders_by_x_with_edges_touching() {
+    let mut s = selected(vec![
+        plain("l", 100.0, 0.0, 40.0, 30.0),
+        plain("r", 300.0, 60.0, 60.0, 20.0),
+    ]);
+    s.arrange_row();
+    let lx = s.node("l").unwrap().x;
+    let rx = s.node("r").unwrap().x;
+    assert!(
+        (lx - 100.0).abs() < 1e-9 && (rx - 140.0).abs() < 1e-9,
+        "l then r, touching"
+    );
+    // Both rows share the selection's vertical center: 0..80 → 40.
+    assert!((s.node("l").unwrap().y - 25.0).abs() < 1e-9);
+    assert!((s.node("r").unwrap().y - 30.0).abs() < 1e-9);
+}
+
+#[test]
+fn distribute_spreads_equal_gaps_and_keeps_the_ends() {
+    let mut s = selected(vec![
+        plain("a", 0.0, 0.0, 50.0, 20.0),
+        plain("b", 70.0, 0.0, 50.0, 20.0),
+        plain("c", 250.0, 0.0, 50.0, 20.0),
+    ]);
+    s.distribute(Axis::Horizontal);
+    // Total 0..300, three boxes of 50 → gap (300-150)/2 = 75.
+    assert_eq!(s.node("a").unwrap().x, 0.0);
+    assert_eq!(s.node("b").unwrap().x, 125.0);
+    assert_eq!(s.node("c").unwrap().x, 250.0);
+}
+
+#[test]
+fn arrange_grid_reads_like_a_grid() {
+    let mut s = selected(vec![
+        plain("a", 0.0, 0.0, 50.0, 20.0),
+        plain("b", 0.0, 100.0, 50.0, 20.0),
+        plain("c", 0.0, 200.0, 50.0, 20.0),
+    ]);
+    s.arrange_grid();
+    // Three nodes, two columns: a b / c.
+    assert_eq!(s.node("a").unwrap().x, 0.0);
+    assert_eq!(s.node("b").unwrap().x, 50.0);
+    assert_eq!(s.node("c").unwrap().x, 0.0);
+    assert_eq!(s.node("c").unwrap().y, 20.0);
+}
+
+#[test]
+fn a_layout_op_is_one_undo_step() {
+    let mut s = selected(vec![
+        plain("a", 0.0, 0.0, 50.0, 20.0),
+        plain("b", 90.0, 40.0, 50.0, 20.0),
+    ]);
+    s.begin();
+    s.align(Axis::Vertical, AlignTo::Min);
+    s.commit();
+    assert!(s.can_undo(), "the op recorded one step");
+    s.undo();
+    assert_eq!(s.node("b").unwrap().y, 40.0, "undo put the layout back");
+}
