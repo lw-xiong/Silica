@@ -120,6 +120,7 @@ mod feature_panes;
 mod files;
 mod linked_tabs;
 mod local_graph_tab;
+mod migrate;
 mod record;
 mod render;
 mod right_panes;
@@ -568,6 +569,7 @@ pub const BASE_ONLY: &[&str] = &[
 pub const RUNNABLE: &[&str] = &[
     "command-palette:open",
     "editor:save-file",
+    "app:migrate-frontmatter",
     "silica-git:status",
     "silica-git:diff",
     "silica-git:commit",
@@ -6411,6 +6413,7 @@ impl Workspace {
             "switcher:open" => self.open_switcher("", window, cx),
             "app:open-file" => self.open_switcher("", window, cx),
             "app:show-tab-switcher" => self.open_switcher("", window, cx),
+            "app:migrate-frontmatter" => self.run_frontmatter_migration(cx),
             "app:show-debug-info" => {
                 let (root, files) = match self.state.as_ref() {
                     Some(state) => {
