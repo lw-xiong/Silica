@@ -63,6 +63,8 @@ pub enum BasesEvent {
         key: String,
         value: String,
     },
+    /// *Export CSV...*: write this text, the workspace asks where.
+    ExportCsv { name: String, csv: String },
 }
 
 pub struct BasesView {

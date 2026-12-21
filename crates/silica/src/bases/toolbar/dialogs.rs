@@ -395,6 +395,7 @@ impl BasesView {
             json!({ "control": "Limit number of results", "value": limit }),
             json!({ "row": format!("Show all ({total})") }),
             json!({ "row": "Copy to clipboard" }),
+            json!({ "row": "Export CSV..." }),
         ];
         let field = self.text_field(
             Field::Limit,
@@ -435,7 +436,40 @@ impl BasesView {
                     this.copy_table(cx);
                 }),
             ))
+            .child(self.panel_row(
+                "bases-results-export-csv",
+                0,
+                None,
+                SharedString::from("Export CSV..."),
+                theme,
+                cx.listener(|this, _, _, cx| {
+                    cx.stop_propagation();
+                    this.export_csv(cx);
+                }),
+            ))
             .into_any_element()
+    }
+
+    /// **Export CSV...**: the resolved view as RFC 4180, the workspace asked
+    /// where to put it. The name defaults to the base's stem, with the
+    /// showing view's name when the base has views of its own.
+    pub(crate) fn export_csv(&mut self, cx: &mut Context<Self>) {
+        let Some(table) = self.table() else {
+            return;
+        };
+        let csv = silica_bases::csv::table_csv(table);
+        let stem = self
+            .path()
+            .and_then(|p| p.rsplit('/').next())
+            .and_then(|n| n.strip_suffix(".base"))
+            .unwrap_or("base")
+            .to_string();
+        let name = match self.view() {
+            Some(view) => format!("{stem} - {}.csv", view.name),
+            None => format!("{stem}.csv"),
+        };
+        cx.emit(BasesEvent::ExportCsv { name, csv });
+        self.close_panel(cx);
     }
 
     /// The visible columns as TSV, on the clipboard, with Obsidian's own

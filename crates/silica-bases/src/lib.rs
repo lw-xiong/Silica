@@ -21,6 +21,7 @@
 
 pub mod cell;
 pub mod context;
+pub mod csv;
 pub mod eval;
 pub mod expr;
 pub mod funcs;

@@ -115,6 +115,7 @@ use chrono::{Datelike, NaiveDate};
 
 mod bookmarks;
 mod calendar;
+mod export_csv;
 mod feature_panes;
 mod files;
 mod linked_tabs;
@@ -3746,6 +3747,9 @@ fn view_subscriptions(
             BasesEvent::Report(message) => this.report(message.clone(), cx),
             BasesEvent::SetProperty { path, key, value } => {
                 this.set_note_property(path.clone(), key.clone(), value.clone(), cx)
+            }
+            BasesEvent::ExportCsv { name, csv } => {
+                this.export_base_csv(name.clone(), csv.clone(), cx)
             }
         }),
         cx.subscribe(

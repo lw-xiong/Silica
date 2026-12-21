@@ -65,7 +65,7 @@
 
 use crate::assets::icon;
 use crate::bases::cells::table_tsv;
-use crate::bases::view::BasesView;
+use crate::bases::view::{BasesEvent, BasesView};
 use crate::bases::writes::{
     add_property, parse_limit, prepend_sort, remove_sort, same_property, set_group_direction,
     set_group_property, set_sort_direction, set_sort_property, toggle_property,
