@@ -739,6 +739,12 @@ pub struct Editor {
     /// The caret's blink. Every paint frame asks it whether the caret is
     /// drawn, and it wakes the view on the toggles in between.
     caret_blink: crate::caret::CaretBlink,
+    /// Shaped line numbers, keyed by font size and the number itself: the
+    /// paint would otherwise rasterize every visible row's number on every
+    /// frame, and a number's shape changes only when the size does. Cleared
+    /// when it grows past a screenful of rows' worth.
+    line_number_shapes:
+        std::cell::RefCell<std::collections::HashMap<(u32, String), gpui::ShapedLine>>,
     /// Whether spellchecking is on (`spellcheck`). When on, words not found
     /// in the dictionary are highlighted as misspelled.
     spellcheck: bool,
@@ -871,6 +877,7 @@ impl Editor {
             show_indent_guide: true,
             vim: None,
             caret_blink: crate::caret::CaretBlink::default(),
+            line_number_shapes: std::cell::RefCell::new(std::collections::HashMap::new()),
             spellcheck: false,
             right_to_left: false,
             speller: Speller::shared(),
@@ -4124,14 +4131,29 @@ impl Element for EditorElement {
                 if prepaint.line_number_gutter > px(0.) {
                     let theme = cx.global::<Theme>();
                     let number = (visible.line + 1).to_string();
-                    let mut run = prepaint.text_style.to_run(number.len());
-                    run.color = theme.text_faint;
-                    let line_no = window.text_system().shape_line(
-                        SharedString::from(number),
-                        font_size,
-                        &[run],
-                        None,
-                    );
+                    // * Shaping rasterizes glyphs, the most expensive call a
+                    //   paint makes; a number's shape changes only with the
+                    //   font size, so the frame takes it from a cache keyed
+                    //   by exactly that.
+                    let size = f32::from(font_size);
+                    let mut cache = self.editor.read(cx).line_number_shapes.borrow_mut();
+                    if cache.len() > 8192 {
+                        cache.clear();
+                    }
+                    let line_no = cache
+                        .entry((size.to_bits(), number.clone()))
+                        .or_insert_with(|| {
+                            let mut run = prepaint.text_style.to_run(number.len());
+                            run.color = theme.text_faint;
+                            window.text_system().shape_line(
+                                SharedString::from(number.clone()),
+                                font_size,
+                                &[run],
+                                None,
+                            )
+                        })
+                        .clone();
+                    drop(cache);
                     let origin = point(
                         content_x - prepaint.line_number_gutter + px(4.),
                         bounds.origin.y + visible.top,
