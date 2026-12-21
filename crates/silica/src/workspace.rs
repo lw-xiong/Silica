@@ -6847,7 +6847,16 @@ impl Workspace {
             //   actions, the same way the caret commands above do, so a
             //   hotkey bound to them behaves exactly like Ctrl+C etc.
             "editor:copy" | "editor:cut" | "editor:paste" | "editor:undo" | "editor:redo" => {
-                if self.editing_or_report(id, window, cx) {
+                // * Copy works in a reading leaf too — the note's text is the
+                //   clipboard's business even where nothing can be edited.
+                //   The rest stay editing-only, as Obsidian's are.
+                let editing = self.mode.is_editing();
+                if id == "editor:copy" && !editing {
+                    if self.note_has_keys(window, cx) {
+                        window.focus(&self.reading.focus_handle(cx), cx);
+                        window.dispatch_action(crate::editor::Copy.boxed_clone(), cx);
+                    }
+                } else if self.editing_or_report(id, window, cx) {
                     window.focus(&self.editor.focus_handle(cx), cx);
                     let action: Box<dyn Action> = match id {
                         "editor:copy" => crate::editor::Copy.boxed_clone(),
