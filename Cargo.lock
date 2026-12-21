@@ -6249,6 +6249,7 @@ dependencies = [
  "silica-control",
  "silica-flashcards",
  "silica-formats",
+ "silica-git",
  "silica-lan-sync",
  "silica-markdown",
  "silica-math",
@@ -6356,6 +6357,13 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_yaml",
+]
+
+[[package]]
+name = "silica-git"
+version = "0.9.73"
+dependencies = [
+ "tempfile",
 ]
 
 [[package]]

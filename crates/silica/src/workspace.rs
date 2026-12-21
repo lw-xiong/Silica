@@ -125,6 +125,7 @@ mod right_panes;
 mod socket;
 mod tabs;
 mod tasks;
+mod vault_git;
 
 actions!(
     workspace,
@@ -566,6 +567,12 @@ pub const BASE_ONLY: &[&str] = &[
 pub const RUNNABLE: &[&str] = &[
     "command-palette:open",
     "editor:save-file",
+    "silica-git:status",
+    "silica-git:diff",
+    "silica-git:commit",
+    "silica-git:pull",
+    "silica-git:push",
+    "silica-git:sync",
     "editor:toggle-source",
     "editor:open-search",
     "editor:open-search-replace",
@@ -3692,6 +3699,10 @@ pub struct Workspace {
     _watcher: Option<watch::Watcher>,
     /// Pending autosave, two seconds after the last edit.
     save_task: Option<Task<()>>,
+    /// Whether a vault Git operation is running off the main thread.
+    git_busy: bool,
+    /// The automatic vault Git sync loop, when the vault asks for one.
+    git_timer: Option<Task<()>>,
     /// Whether the startup flags have been applied. A client driving the
     /// control socket needs to know that the window has stopped arranging
     /// itself, not just that the vault finished indexing.
@@ -4349,6 +4360,8 @@ impl Workspace {
             chars: 0,
             _watcher: None,
             save_task: None,
+            git_busy: false,
+            git_timer: None,
             started: false,
             _subscriptions: subscriptions,
         };
@@ -4429,6 +4442,7 @@ impl Workspace {
         self.layout_restored = false;
         self.last_open_files.clear();
         self._watcher = None;
+        self.git_timer = None;
         self.state = None;
     }
 
@@ -4722,6 +4736,7 @@ impl Workspace {
         self.apply_app_config(&state, cx);
         self.refresh_vault_views(cx);
         self.start_watching(&state, cx);
+        self.start_git_timer(state.root.clone(), cx);
         if let Some(current) = self.current.clone() {
             self.open_file(current, None, cx);
         } else {
@@ -6769,6 +6784,14 @@ impl Workspace {
                     });
                 }
             }
+            // * The vault Git commands: the palette and hotkeys run them; a
+            //   vault that is a Git worktree's root also syncs on a timer.
+            "silica-git:status" => self.run_vault_git(silica_git::Operation::Status, cx),
+            "silica-git:diff" => self.run_vault_git(silica_git::Operation::Diff, cx),
+            "silica-git:commit" => self.run_vault_git(silica_git::Operation::Commit, cx),
+            "silica-git:pull" => self.run_vault_git(silica_git::Operation::Pull, cx),
+            "silica-git:push" => self.run_vault_git(silica_git::Operation::Push, cx),
+            "silica-git:sync" => self.run_vault_git(silica_git::Operation::Sync, cx),
             "editor:follow-link" => {
                 if self.editing_or_report(id, window, cx) {
                     self.editor.update(cx, |e, cx| e.follow_link_at_cursor(cx));

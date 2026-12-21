@@ -325,3 +325,9 @@ silica:note-info
 silica:toggle-case
 silica:copy-embed
 silica:copy-block-ref
+silica-git:status
+silica-git:diff
+silica-git:commit
+silica-git:pull
+silica-git:push
+silica-git:sync

@@ -26,6 +26,7 @@ members = [
     "crates/silica-ai",
     "crates/silica-bench",
     "crates/silica-lan-sync",
+    "crates/silica-git",
 ]
 
 [workspace.package]
@@ -38,6 +39,7 @@ publish = false
 
 [workspace.dependencies]
 silica-vault = { path = "crates/silica-vault" }
+silica-git = { path = "crates/silica-git" }
 silica-markdown = { path = "crates/silica-markdown" }
 silica-cache = { path = "crates/silica-cache" }
 silica-formats = { path = "crates/silica-formats" }
