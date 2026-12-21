@@ -1091,6 +1091,11 @@ impl Editor {
     /// A key no binding took. In Vim's normal and visual modes that is
     /// nearly every key; in insert mode only `Ctrl-[` is Vim's.
     fn vim_key_down(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        // The completion popup navigates with the same letters; its keys are
+        // its own while it is open.
+        if self.suggest.is_some() {
+            return;
+        }
         let Some(mode) = self.vim.as_ref().map(|v| v.mode()) else {
             return;
         };
@@ -1134,7 +1139,7 @@ impl Editor {
                 },
             }
         };
-        if mode == vim::Mode::Insert && key != vim::Key::Ctrl('[') {
+        if mode == vim::Mode::Insert && key != vim::Key::Ctrl('[') && key != vim::Key::Esc {
             return;
         }
         if self.vim_key(key, window, cx) {
@@ -2490,6 +2495,11 @@ impl Render for Editor {
                 "Editor"
             })
             .track_focus(&self.focus_handle)
+            // * Vim: the keystrokes insert mode leaves alone are commands,
+            //   not text. The listener sits on this div because it is the
+            //   focused node — a listener on the text element below would be
+            //   off the dispatch path and never fire.
+            .on_key_down(cx.listener(Self::vim_key_down))
             .flex_1()
             .font_family(theme.text_font.clone())
             .text_size(px(base))
@@ -3942,23 +3952,10 @@ impl Element for EditorElement {
         window: &mut Window,
         cx: &mut App,
     ) {
-        // * Vim mode: when the engine is on and not in insert mode, keystrokes
-        //   are Vim commands, not text input. Intercept them here so they never
-        //   reach the buffer's default input handler. This must run during
-        //   paint, not prepaint: `on_key_event` asserts it is called from a
-        //   paint pass.
-        let editor_entity = self.editor.clone();
-        window.on_key_event(move |event: &KeyDownEvent, phase, window, cx| {
-            if phase != DispatchPhase::Bubble {
-                return;
-            }
-            if editor_entity.read(cx).vim.is_none() {
-                return;
-            }
-            editor_entity.update(cx, |e, cx| {
-                e.vim_key_down(event, window, cx);
-            });
-        });
+        // * The editor's own input handler: typed text, IME commits, and the
+        //   dead keys of the layout land here. Vim commands are taken above
+        //   this by the div's key listener, which stops propagation for
+        //   everything insert mode does not want as text.
         let focus_handle = self.editor.read(cx).focus_handle.clone();
         window.handle_input(
             &focus_handle,
