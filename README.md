@@ -11,7 +11,7 @@
   <img alt="Linux, Windows, macOS" src="https://img.shields.io/badge/Linux%20%7C%20Windows%20%7C%20macOS-2b2b2b?style=flat-square">
   <img alt="MIT" src="https://img.shields.io/badge/license-MIT-2b2b2b?style=flat-square">
   <img alt="Android companion" src="https://img.shields.io/badge/Android-companion-3ddc84?style=flat-square">
-  <img alt="release v1.0.0" src="https://img.shields.io/badge/status-release%20v1.0.0-E8590C?style=flat-square">
+  <img alt="release v1.0.1" src="https://img.shields.io/badge/status-release%20v1.0.1-E8590C?style=flat-square">
 </p>
 
 <p align="center">
@@ -41,7 +41,9 @@ an independent, clean-room implementation and is not affiliated with Obsidian.
   auto-pairing, collapsible headings and lists, and autosave. The caret blinks
   on CodeMirror's cycle; `vimMode` in `app.json` turns on a full Vim key
   engine — modes, counts, motions, operators, text objects, registers,
-  search and repeat.
+  search and repeat. A heading row is sized in Source mode as Live Preview
+  sizes it, and a code fence's flair carries the name a running Obsidian
+  gives it.
 - Obsidian's five development phases have landed, including plugins.
   `silica-markdown` passes all 652 CommonMark spec examples plus the GitHub
   extensions Obsidian uses; reading-view HTML matches Obsidian on 1,008 of
@@ -68,7 +70,8 @@ an independent, clean-room implementation and is not affiliated with Obsidian.
 
 **Formats, embeds and media**
 
-- `.canvas` (JSON Canvas 1.0) with viewport, edges, selection and undo.
+- `.canvas` (JSON Canvas 1.0) with viewport, edges, selection and undo —
+  and Align, Arrange and Distribute over the selection.
 - `.pdf` in a native viewer: toolbar, sidebar, find bar, full-text indexing.
 - `$…$` and `$$…$$` TeX math typeset through a pure-Rust KaTeX-compatible
   engine (`silica-math`); Mermaid diagrams through a pure-Rust engine.
