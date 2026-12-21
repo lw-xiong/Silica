@@ -198,9 +198,9 @@ fn the_fixture_vault_round_trips_byte_identically() {
         let before = std::fs::read(note).unwrap();
         let raw = String::from_utf8(before.clone()).unwrap();
         let mut buf = TextBuffer::from_file(&raw);
-        check_invariants(&mut buf, note, "load");
+        check_invariants(&buf, note, "load");
         drive_session(&mut buf, 0, note);
-        check_invariants(&mut buf, note, "session");
+        check_invariants(&buf, note, "session");
         undo_all(&mut buf, note);
         let saved = buf.file_contents();
         assert_eq!(
