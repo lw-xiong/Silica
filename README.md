@@ -296,7 +296,7 @@ Register the MCP server as
 - Frontmatter links rewrite in place: only the link text changes, never the
   whole block.
 - The command palette lists only runnable commands; the Hotkeys tab lists all
-  284 ids so bindings stay visible.
+  322 ids so bindings stay visible.
 - Default font is Liberation Sans; `appearance.json` fonts override it.
 - Copying a folder leaves links inside the copies pointing at their originals
   (the copy is a snapshot, not a second vault).

@@ -80,18 +80,21 @@ move it, click a node to open it, Ctrl+0 refits the view.
 
 ## Releases
 
-There is no automated release workflow. To cut a release, bump `version` under `[workspace.package]` in the root `Cargo.toml`, commit it, tag and push:
+Pushing a `v*` tag runs `release.yml`, which gates on `cargo clippy --workspace
+--all-targets --locked -- -D warnings`, builds the workspace in release mode on
+Linux, Windows and macOS, attaches the platform archives with a `SHA256SUMS`
+file, and builds the Android companion's APK from `lw-xiong/silica-android`
+(`./gradlew test assembleRelease`) and attaches it beside them. To cut a
+release, bump `version` under `[workspace.package]` in the root `Cargo.toml`
+and the status badge in `README.md` together, commit, tag and push:
 
 \`\`\`
-git tag -a v0.1.0 -m "Silica 0.1.0"
-git push origin v0.1.0
+git tag -a v1.0.0 -m "Silica 1.0.0"
+git push origin v1.0.0
 \`\`\`
 
-CI (\`ci.yml\`) runs on \`v*\` tags and executes the test, GUI, and audit jobs.
-Release artifacts are not built automatically by CI; build them manually with
-\`cargo build --release --locked -p silica\` and \`cargo build --release --locked -p silica-mcp\`.
-
-Nothing is code-signed or notarized, so macOS Gatekeeper and Windows SmartScreen will both object to unsigned binaries.
+CI (`ci.yml`) runs on every push: the test, GUI, and audit jobs. Nothing is
+code-signed or notarized, so macOS Gatekeeper and Windows SmartScreen will both object to unsigned binaries.
 
 
 > [!warning] The macOS binary is untested, and Windows is only smoke-tested
