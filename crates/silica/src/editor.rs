@@ -2252,20 +2252,108 @@ struct Flair {
     copy: String,
 }
 
-/// The display name a flair shows for an info string. The table behind it
-/// is Prism's, of which six names were read out of a running Obsidian;
-/// anything else is shown verbatim, which is what an unregistered
-/// `silica-made-up` did.
+/// Every fence word a running Obsidian 1.15.1 names in its Live Preview
+/// flair, with the name, sorted by word. It is not Prism's table: `bash` is
+/// `Shell`, `ini` is `Properties files`, and `py` has no name at all. A word
+/// not in the table is shown verbatim. Add a row only with the name a
+/// running Obsidian showed.
+const FLAIR_NAMES: &[(&str, &str)] = &[
+    ("bash", "Shell"),
+    ("c", "C"),
+    ("c#", "C#"),
+    ("c++", "C++"),
+    ("clojure", "Clojure"),
+    ("cmake", "CMake"),
+    ("coffee", "CoffeeScript"),
+    ("coffeescript", "CoffeeScript"),
+    ("cpp", "C++"),
+    ("crystal", "Crystal"),
+    ("cs", "C#"),
+    ("csharp", "C#"),
+    ("css", "CSS"),
+    ("cypher", "Cypher"),
+    ("d", "D"),
+    ("dart", "Dart"),
+    ("dockerfile", "Dockerfile"),
+    ("ecmascript", "JavaScript"),
+    ("elm", "Elm"),
+    ("erlang", "Erlang"),
+    ("fortran", "Fortran"),
+    ("fsharp", "F#"),
+    ("go", "Go"),
+    ("groovy", "Groovy"),
+    ("haskell", "Haskell"),
+    ("html", "HTML"),
+    ("ini", "Properties files"),
+    ("java", "Java"),
+    ("javascript", "JavaScript"),
+    ("jl", "Julia"),
+    ("js", "JavaScript"),
+    ("json", "JSON"),
+    ("json5", "JSON"),
+    ("jsx", "JSX"),
+    ("julia", "Julia"),
+    ("kotlin", "Kotlin"),
+    ("latex", "LaTeX"),
+    ("less", "LESS"),
+    ("lisp", "Common Lisp"),
+    ("lua", "Lua"),
+    ("markdown", "Markdown"),
+    ("mysql", "MySQL"),
+    ("nginx", "Nginx"),
+    ("node", "JavaScript"),
+    ("objc", "Objective-C"),
+    ("objective-c", "Objective-C"),
+    ("ocaml", "OCaml"),
+    ("octave", "Octave"),
+    ("pascal", "Pascal"),
+    ("perl", "Perl"),
+    ("php", "PHP"),
+    ("plsql", "PLSQL"),
+    ("powershell", "PowerShell"),
+    ("properties", "Properties files"),
+    ("protobuf", "ProtoBuf"),
+    ("python", "Python"),
+    ("r", "R"),
+    ("rb", "Ruby"),
+    ("rss", "XML"),
+    ("ruby", "Ruby"),
+    ("rust", "Rust"),
+    ("sass", "Sass"),
+    ("scala", "Scala"),
+    ("scheme", "Scheme"),
+    ("scss", "SCSS"),
+    ("sh", "Shell"),
+    ("shell", "Shell"),
+    ("sql", "SQL"),
+    ("sqlite", "SQLite"),
+    ("stylus", "Stylus"),
+    ("swift", "Swift"),
+    ("systemverilog", "SystemVerilog"),
+    ("tcl", "Tcl"),
+    ("tex", "LaTeX"),
+    ("toml", "TOML"),
+    ("ts", "TypeScript"),
+    ("tsx", "TypeScript-JSX"),
+    ("typescript", "TypeScript"),
+    ("verilog", "Verilog"),
+    ("vhdl", "VHDL"),
+    ("xhtml", "HTML"),
+    ("xml", "XML"),
+    ("yaml", "YAML"),
+    ("yml", "YAML"),
+    ("zsh", "Shell"),
+];
+
 fn language_display_name(info: &str) -> SharedString {
-    match info.trim().to_ascii_lowercase().as_str() {
-        "js" => "JavaScript".into(),
-        "ts" => "TypeScript".into(),
-        "python" => "Python".into(),
-        "rust" => "Rust".into(),
-        "c" => "C".into(),
-        "yaml" => "YAML".into(),
-        "" => SharedString::default(),
-        _ => SharedString::from(info.trim().to_string()),
+    let info = info.trim();
+    if info.is_empty() {
+        return SharedString::default();
+    }
+    let key = info.to_ascii_lowercase();
+    match FLAIR_NAMES.binary_search_by_key(&key.as_str(), |(word, _)| word) {
+        Ok(ix) => FLAIR_NAMES[ix].1.into(),
+        Err(_) => SharedString::from(info.to_string()),
     }
 }
 
@@ -4285,6 +4373,22 @@ mod tests {
                 ("===".to_string(), 1.0),
             ]
         );
+    }
+
+    #[test]
+    fn flair_names_come_from_a_running_obsidian() {
+        // The names are not Prism's: bash is Shell, ini is Properties
+        // files; an unregistered word is verbatim; an empty info string has
+        // no label. The table is sorted by word, which binary search needs.
+        assert_eq!(language_display_name("bash"), "Shell");
+        assert_eq!(language_display_name("zsh"), "Shell");
+        assert_eq!(language_display_name("ini"), "Properties files");
+        assert_eq!(language_display_name("tsx"), "TypeScript-JSX");
+        assert_eq!(language_display_name("json5"), "JSON");
+        assert_eq!(language_display_name("made-up-lang"), "made-up-lang");
+        assert_eq!(language_display_name("  RUST \t"), "Rust");
+        assert_eq!(language_display_name(""), "");
+        assert!(FLAIR_NAMES.windows(2).all(|w| w[0].0 < w[1].0));
     }
 
     /// Every flair in `src`, as `(line, label, copied)`.
