@@ -179,6 +179,11 @@ const ACTIVE_ALPHA: f32 = 0.1;
 /// The most rendered characters a result row's preview line may show; a
 /// longer preview is cut with a trailing ellipsis.
 const PREVIEW_MAX: usize = 200;
+/// How many results, after the sort, get a rendered preview. A broad query
+/// over a large vault matches thousands of notes; rendering each one's
+/// preview turns a 200 ms search into seconds of markdown work for rows
+/// nobody scrolled to.
+const PREVIEW_LIMIT: usize = 200;
 
 /// Results of one query, keyed by its text and `matchingCase`. A repeated
 /// identical query — a reader clearing the field and retyping it, or
@@ -2094,7 +2099,11 @@ pub fn run_search(search: &Search, state: &VaultState) -> Vec<FileResult> {
                 path: path.to_string(),
                 name: name.to_string(),
                 name_ranges: clamp(&hits.name, name.len()),
-                preview: preview_of(&text),
+                // * The preview is a full markdown render, which over a broad
+                //   query would run for every one of eighteen thousand
+                //   matches. Only the rows the sort puts on top get one; a
+                //   row scrolled deep into the list reads without it.
+                preview: String::new(),
                 matches: match_lines(text_ref, &hits.content),
                 hits: hits.content.clone(),
                 mtime,
@@ -2116,11 +2125,56 @@ pub fn run_search(search: &Search, state: &VaultState) -> Vec<FileResult> {
         (vault.root().to_path_buf(), canvases)
     };
     results.par_extend(canvases.par_iter().filter_map(|(path, mtime, ctime)| {
-        let json = std::fs::read_to_string(root.join(path)).ok()?;
-        canvas_result(search, path, &json, *mtime, *ctime)
+        // The cards are cached by mtime: a repeat query re-parses nothing,
+        // and a canvas changed on disk is re-read the next search.
+        let cached = state
+            .canvas_cards
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(path)
+            .filter(|(at, _)| *at == *mtime)
+            .map(|(_, cards)| Arc::clone(cards));
+        let cards = match cached {
+            Some(cards) => cards,
+            None => {
+                let json = std::fs::read_to_string(root.join(path)).ok()?;
+                let cards = Arc::new(canvas_cards(&json));
+                state
+                    .canvas_cards
+                    .write()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .insert(path.clone(), (*mtime, Arc::clone(&cards)));
+                cards
+            }
+        };
+        canvas_result_from_cards(search, path, &cards, *mtime, *ctime)
     }));
     sort_results(&mut results, SortOrder::Alphabetical);
+    // Previews for the rows that will actually be seen: the sort has spoken,
+    // so the render work goes to the top of the list and nowhere else.
+    for file in results.iter_mut().take(PREVIEW_LIMIT) {
+        if file.text.is_some() {
+            continue;
+        }
+        if let Some(text) = texts.get(&file.path) {
+            file.preview = preview_of(text);
+        }
+    }
     results
+}
+
+/// The text cards of a canvas's JSON, in node order: what search matches.
+fn canvas_cards(json: &str) -> Vec<String> {
+    Canvas::from_json(json)
+        .map(|canvas| {
+            canvas
+                .nodes
+                .into_iter()
+                .filter(|n| n.kind == NodeType::Text)
+                .filter_map(|n| n.text)
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 /// Searches a canvas the way Obsidian 1.15 does: the file itself with no
@@ -2135,16 +2189,17 @@ pub fn canvas_result(
     mtime: u64,
     ctime: u64,
 ) -> Option<FileResult> {
-    let cards: Vec<String> = Canvas::from_json(json)
-        .map(|canvas| {
-            canvas
-                .nodes
-                .into_iter()
-                .filter(|n| n.kind == NodeType::Text)
-                .filter_map(|n| n.text)
-                .collect()
-        })
-        .unwrap_or_default();
+    let cards = canvas_cards(json);
+    canvas_result_from_cards(search, path, &cards, mtime, ctime)
+}
+
+fn canvas_result_from_cards(
+    search: &Search,
+    path: &str,
+    cards: &[String],
+    mtime: u64,
+    ctime: u64,
+) -> Option<FileResult> {
     let whole = SearchFile {
         path,
         content: "",
@@ -2159,7 +2214,7 @@ pub fn canvas_result(
     let mut text = String::new();
     let mut hits: Vec<Range<usize>> = Vec::new();
     let mut any_card = false;
-    for card in &cards {
+    for card in cards {
         if !text.is_empty() {
             text.push('\n');
         }

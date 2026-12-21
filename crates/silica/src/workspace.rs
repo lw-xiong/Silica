@@ -906,6 +906,11 @@ pub struct VaultState {
     /// note. Rebuilt per changed file, not per vault scan, so opening a
     /// base on a large vault does not re-parse every note.
     pub(crate) file_data_cache: RwLock<HashMap<String, Arc<FileData>>>,
+    /// A canvas path → its text cards and the mtime they were read at.
+    /// Search reads canvases card by card; without this a repeat query
+    /// re-reads and re-parses every canvas's JSON. Dropped entries are
+    /// re-read on the next search, the same way a note's text is.
+    pub(crate) canvas_cards: RwLock<HashMap<String, (u64, Arc<Vec<String>>)>>,
     /// The config files Settings writes, behind locks for the same reason
     /// `property_types` is: a control changes one while the vault is open.
     app: RwLock<AppConfig>,
@@ -1069,6 +1074,7 @@ impl VaultState {
             index: RwLock::new(index),
             file_index: RwLock::new(file_index),
             file_data_cache: RwLock::new(HashMap::new()),
+            canvas_cards: RwLock::new(HashMap::new()),
             app: RwLock::new(app),
             appearance: RwLock::new(appearance),
             core_plugins: RwLock::new(core_plugins),
