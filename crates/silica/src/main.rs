@@ -1,5 +1,10 @@
 //! Silica application.
 //!
+//! A GUI program on Windows: started from Explorer or the taskbar it gets no
+//! console window. `attach_parent_console` gives a run from a terminal its
+//! output back.
+#![windows_subsystem = "windows"]
+//!
 //! `silica <vault> [--note <path>]` opens a vault in the three-pane shell:
 //! Files on the left, the reading view (or the source editor, Ctrl+E) in the
 //! middle, and Backlinks, Outline and Tags on the right. `--synthetic N`
@@ -539,7 +544,25 @@ pub fn bind_all_keys(cx: &mut App, registry: &CommandRegistry) {
     cx.bind_keys([KeyBinding::new("ctrl-q", Quit, None)]);
 }
 
+/// Joins the console of the terminal that started this process, so `--help`,
+/// `--version`, `--stress` and errors still print there now that the program
+/// is not a console one. Without a parent console (Explorer, the taskbar, a
+/// launcher) the call fails and there is nothing to print to, which is the
+/// point. Handles the parent redirected are kept: attaching only fills in
+/// the ones that were missing.
+#[cfg(windows)]
+fn attach_parent_console() {
+    // SAFETY: no pointers; the call only changes which console this process has.
+    let _ = unsafe {
+        windows_sys::Win32::System::Console::AttachConsole(
+            windows_sys::Win32::System::Console::ATTACH_PARENT_PROCESS,
+        )
+    };
+}
+
 fn main() {
+    #[cfg(windows)]
+    attach_parent_console();
     let args = parse_args();
     if args.lan_sync {
         if let Some(root) = args.vault.clone() {

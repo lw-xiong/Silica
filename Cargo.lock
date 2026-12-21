@@ -6264,6 +6264,7 @@ dependencies = [
  "silica-vault",
  "tempfile",
  "usvg",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
