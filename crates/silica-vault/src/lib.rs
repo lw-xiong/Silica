@@ -1250,8 +1250,25 @@ impl Vault {
                 let bom = text.starts_with('\u{feff}');
                 let body = text.strip_prefix('\u{feff}').unwrap_or(&text);
                 match serde_json::from_str::<serde_json::Value>(body) {
-                    Ok(old) if merge => (bom, merge_config(old, fresh)),
-                    Ok(_) => (bom, fresh),
+                    Ok(old) => {
+                        let new = if merge {
+                            merge_config(old.clone(), fresh)
+                        } else {
+                            fresh
+                        };
+                        // * A value that says what the file already says is
+                        //   not a change, and the file is not Silica's to
+                        //   rewrite: one indented with tabs or four spaces,
+                        //   ending in a newline, with CRLF endings, a number
+                        //   spelled `2.50` or an escaped `\/` would otherwise
+                        //   be reformatted by a write that changed nothing.
+                        //   Objects compare without regard to key order;
+                        //   nothing Silica writes reorders a map on purpose.
+                        if new == old {
+                            return Ok(());
+                        }
+                        (bom, new)
+                    }
                     // ! A file nobody can parse is a file nobody may
                     // ! overwrite. Reading it gave defaults, so writing it
                     // ! would put those defaults on disk in place of
@@ -1598,6 +1615,28 @@ mod tests {
         let error = read_verified(&root, Path::new("big.md"), 5)
             .expect_err("a file over the limit must be refused");
         assert!(error.to_string().contains("limit"), "{error}");
+    }
+
+    /// A file not in Obsidian's own layout (four spaces, a final newline,
+    /// CRLF, `2.50`, `\/`) keeps its bytes through a write that changes
+    /// nothing, through both writers.
+    #[test]
+    fn a_write_that_changes_nothing_leaves_a_file_in_its_own_layout() {
+        let dir = sample_vault();
+        let path = dir.path().join(".obsidian/hotkeys.json");
+        let text = "{\r\n    \"editor:toggle-bold\": [{\"key\": \"B\", \"modifiers\": [\"Mod\"]}],\r\n    \"zoom\": 2.50,\r\n    \"url\": \"a\\/b\"\r\n}\r\n";
+        fs::write(&path, text).unwrap();
+        let vault = Vault::open(dir.path()).unwrap();
+        let hotkeys: serde_json::Value = vault.read_config("hotkeys.json").unwrap().unwrap();
+        vault.write_config("hotkeys.json", &hotkeys).unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), text, "merged");
+        vault.replace_config("hotkeys.json", &hotkeys).unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), text, "replaced");
+        // A real change is written, in Obsidian's layout.
+        let mut changed = hotkeys.clone();
+        changed["zoom"] = serde_json::json!(3);
+        vault.write_config("hotkeys.json", &changed).unwrap();
+        assert!(fs::read_to_string(&path).unwrap().contains("\n  \"zoom\": 3,\n"));
     }
 
     fn sample_vault() -> tempfile::TempDir {
