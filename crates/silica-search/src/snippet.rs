@@ -49,7 +49,9 @@ fn ceil(text: &str, mut at: usize) -> usize {
 pub fn match_lines(text: &str, ranges: &[Range<usize>]) -> Vec<MatchLine> {
     const BEFORE: usize = 40;
     const WIDTH: usize = 160;
-    let mut out: Vec<MatchLine> = Vec::new();
+    // One result row per hit at most: capacity up front, not a growth
+    // pattern per matched line.
+    let mut out: Vec<MatchLine> = Vec::with_capacity(ranges.len());
     let mut line_start = 0;
     let mut rix = 0;
     for line in text.split_inclusive('\n') {
