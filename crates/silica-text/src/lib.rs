@@ -14,6 +14,7 @@
 //! bytes.
 
 pub mod autopair;
+pub mod blink;
 mod buffer;
 pub mod find;
 pub mod format;
@@ -22,7 +23,6 @@ mod plan;
 pub mod table;
 pub mod vim;
 pub mod wrap;
-pub mod blink;
 
 pub use buffer::{
     ceil_grapheme_boundary, char_class, next_grapheme_boundary, prev_grapheme_boundary, Cursor,

@@ -36,11 +36,7 @@ impl Workspace {
 
     /// Runs one vault Git operation off the main thread and reports what it
     /// did. Status and diff land on the clipboard, where a paste shows them.
-    pub(super) fn run_vault_git(
-        &mut self,
-        operation: Operation,
-        cx: &mut gpui::Context<Self>,
-    ) {
+    pub(super) fn run_vault_git(&mut self, operation: Operation, cx: &mut gpui::Context<Self>) {
         let Some(root) = self.state.as_ref().map(|state| state.root.clone()) else {
             self.report("Open a Git vault first", cx);
             return;
@@ -57,7 +53,10 @@ impl Workspace {
             // * flush_save writes the current note and the canvas and bases
             //   views; a note in a background tab keeps its buffer, and Git
             //   must not commit around text the user has not saved.
-            let dirty_tab = self.groups.iter().any(|group| group.editor.read(cx).is_dirty());
+            let dirty_tab = self
+                .groups
+                .iter()
+                .any(|group| group.editor.read(cx).is_dirty());
             if dirty_tab {
                 self.report("Save all open files before running Git", cx);
                 return;

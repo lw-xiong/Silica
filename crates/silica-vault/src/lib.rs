@@ -1636,7 +1636,9 @@ mod tests {
         let mut changed = hotkeys.clone();
         changed["zoom"] = serde_json::json!(3);
         vault.write_config("hotkeys.json", &changed).unwrap();
-        assert!(fs::read_to_string(&path).unwrap().contains("\n  \"zoom\": 3,\n"));
+        assert!(fs::read_to_string(&path)
+            .unwrap()
+            .contains("\n  \"zoom\": 3,\n"));
     }
 
     fn sample_vault() -> tempfile::TempDir {

@@ -1040,9 +1040,7 @@ impl Editor {
         struct Clip<'a>(&'a mut App);
         impl vim::Host for Clip<'_> {
             fn clipboard(&mut self) -> Option<String> {
-                self.0
-                    .read_from_clipboard()
-                    .and_then(|item| item.text())
+                self.0.read_from_clipboard().and_then(|item| item.text())
             }
             fn set_clipboard(&mut self, text: &str) {
                 self.0

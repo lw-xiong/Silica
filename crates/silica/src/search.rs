@@ -2631,8 +2631,7 @@ mod tests {
     #[test]
     fn a_canvas_is_searched_card_by_card() {
         // Every text card with the word, and the file itself for its name.
-        let file = canvas("needle", false, "Board.canvas", BOARD)
-            .expect("the canvas matches");
+        let file = canvas("needle", false, "Board.canvas", BOARD).expect("the canvas matches");
         assert_eq!(file.name, "Board.canvas");
         // Group labels, file cards, link cards and edges are not searched.
         assert!(!file.text.as_ref().unwrap().contains("group"));
