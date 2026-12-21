@@ -2072,7 +2072,15 @@ pub fn run_search(search: &Search, state: &VaultState) -> Vec<FileResult> {
                 },
             };
             let text_ref: &str = &text;
-            let (tags, blocks, sections, tasks) = inputs(meta, text_ref);
+            // * A query over no tag, line, block, section or task never
+            //   reads these vectors; building them for every candidate file
+            //   was four allocations the match never looked at.
+            let (tags, blocks, sections, tasks) = if search.uses_inputs() {
+                let built = inputs(meta, text_ref);
+                (built.0, built.1, built.2, built.3)
+            } else {
+                (Vec::new(), Vec::new(), Vec::new(), Vec::new())
+            };
             let file = SearchFile {
                 path,
                 content: text_ref,

@@ -119,6 +119,10 @@ pub fn page_for(pages: &[Range<usize>], offset: usize) -> Option<usize> {
 pub struct Search {
     query: Query,
     node: Node,
+    /// Whether the query reads anything the per-file `inputs` build: a tag,
+    /// a line, a block, a section or a task. A bare word never does, and the
+    /// caller then skips building those vectors for every candidate file.
+    uses_inputs: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -149,11 +153,21 @@ impl Search {
 
     pub fn from_query(query: Query) -> Result<Search, SearchError> {
         let node = compile(&query)?;
-        Ok(Search { query, node })
+        let uses_inputs = query_uses_inputs(&query);
+        Ok(Search {
+            query,
+            node,
+            uses_inputs,
+        })
     }
 
     pub fn query(&self) -> &Query {
         &self.query
+    }
+
+    /// Whether the query reads anything the per-file `inputs` build.
+    pub fn uses_inputs(&self) -> bool {
+        self.uses_inputs
     }
 
     pub fn is_empty(&self) -> bool {
@@ -216,6 +230,35 @@ fn merge(mut ranges: Vec<Range<usize>>) -> Vec<Range<usize>> {
         }
     }
     merged
+}
+
+/// Whether `q` reads anything the per-file `inputs` build: a tag, a line, a
+/// block, a section or a task. A bare word, a phrase or a name never does,
+/// and the caller then skips building those vectors for every candidate
+/// file. Property queries read the metadata cache, not these vectors.
+pub fn query_uses_inputs(q: &Query) -> bool {
+    match q {
+        Query::All(c) | Query::Any(c) => c.iter().any(query_uses_inputs),
+        Query::Not(c)
+        | Query::CaseSensitive(c)
+        | Query::CaseInsensitive(c)
+        | Query::PropertyMatch(_, c) => query_uses_inputs(c),
+        Query::Field(f, c) => match f {
+            Field::Tag
+            | Field::Line
+            | Field::Block
+            | Field::Section
+            | Field::Task
+            | Field::TaskTodo
+            | Field::TaskDone => true,
+            _ => query_uses_inputs(c),
+        },
+        Query::Text(_) | Query::Exact(_) | Query::Regex { .. } => false,
+        Query::HasProperty(_)
+        | Query::PropertyEmpty(_)
+        | Query::PropertyBool(_, _)
+        | Query::PropertyCompare(_, _, _) => false,
+    }
 }
 
 fn compile(q: &Query) -> Result<Node, SearchError> {
