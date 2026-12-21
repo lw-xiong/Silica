@@ -1932,7 +1932,8 @@ impl Editor {
             };
             preview::display_line_with(text, spans, &self.touches_on_line(line), &math)
         } else {
-            DisplayLine::verbatim(text, 1.0, Default::default())
+            let spans = self.highlights.get(line).map(Vec::as_slice).unwrap_or(&[]);
+            source_display(text, spans)
         };
         // * A folded line shows `…` after its text in both editing modes:
         //   raw source mode was observed folding exactly like Live Preview.
@@ -3166,6 +3167,15 @@ fn style_html_run(run: &mut TextRun, s: InlineStyle, p: &Palette) {
     }
 }
 
+/// The Source mode display of a line: its text as written, at its heading's
+/// size when it is a heading line. Obsidian 1.15.1 sizes a heading row in
+/// Source mode as it does in Live Preview, a bare `#` included, and leaves a
+/// setext underline at the body size. Nothing else of Live Preview's line
+/// styling applies.
+fn source_display(text: &str, spans: &[HighlightSpan]) -> DisplayLine {
+    DisplayLine::verbatim(text, preview::line_block(spans).0, Default::default())
+}
+
 /// Paints each task's box over its placeholder in `shaped`, whose first row
 /// starts at `origin`: a rounded square of about an em, at the left of the
 /// placeholder and centred on the row, outlined while open and filled with
@@ -4239,6 +4249,42 @@ mod tests {
         let doc = silica_markdown::parse(src);
         let lines = highlight_lines(&doc);
         preview::display_line(src.lines().next().unwrap_or(""), &lines[0], &[])
+    }
+
+    /// Source mode's display line for every line of `src`.
+    fn source_lines(src: &str) -> Vec<DisplayLine> {
+        let doc = silica_markdown::parse(src);
+        let spans = highlight_lines(&doc);
+        src.lines()
+            .zip(&spans)
+            .map(|(text, spans)| source_display(text, spans))
+            .collect()
+    }
+
+    #[test]
+    fn source_mode_sizes_a_heading_line_and_nothing_else() {
+        // Obsidian 1.15.1 sizes a Source-mode heading line as Live Preview
+        // does, a bare `#` included, and keeps its text as written; a setext
+        // underline is the heading's markup, so its row keeps the body size.
+        let h = preview::heading_scale;
+        let got: Vec<(String, f32)> =
+            source_lines("# One\n## Two\n###### Six\n#\nbody\n\nSet\n===\n")
+                .into_iter()
+                .map(|d| (d.text.clone(), d.scale))
+                .collect();
+        assert_eq!(
+            got,
+            vec![
+                ("# One".to_string(), h(1)),
+                ("## Two".to_string(), h(2)),
+                ("###### Six".to_string(), h(6)),
+                ("#".to_string(), h(1)),
+                ("body".to_string(), 1.0),
+                ("".to_string(), 1.0),
+                ("Set".to_string(), h(1)),
+                ("===".to_string(), 1.0),
+            ]
+        );
     }
 
     /// Every flair in `src`, as `(line, label, copied)`.
