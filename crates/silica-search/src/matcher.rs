@@ -79,6 +79,8 @@ impl SearchFile<'_> {
 pub struct MatchSet {
     pub content: Vec<Range<usize>>,
     pub name: Vec<Range<usize>>,
+    /// Ranges of the path a `path:` term matched, original offsets.
+    pub path: Vec<Range<usize>>,
     /// The page of each content hit, in the same order; empty unless the
     /// file's content is a PDF's page text.
     pub pages: Vec<usize>,
@@ -88,6 +90,7 @@ impl MatchSet {
     fn extend(&mut self, other: MatchSet) {
         self.content.extend(other.content);
         self.name.extend(other.name);
+        self.path.extend(other.path);
     }
 }
 
@@ -203,6 +206,7 @@ impl Search {
         };
         let content = merge(remap(&content, hits.content));
         let name = merge(remap(&name, hits.name));
+        let path = merge(hits.path);
         let pages = if file.pages.is_empty() {
             // * A note has no pages, so no hit names one.
             Vec::new()
@@ -215,6 +219,7 @@ impl Search {
         Some(MatchSet {
             content,
             name,
+            path,
             pages,
         })
     }
@@ -505,9 +510,11 @@ fn eval_inner(
                 found
             }
             Field::Path => {
+                // * The child ran over the path, so its ranges are path
+                // * ranges in the folded path; map them back.
                 let mut local = MatchSet::default();
                 let path = NormText::from(file.path);
-                eval(
+                let found = eval(
                     child,
                     file,
                     Scope {
@@ -519,7 +526,16 @@ fn eval_inner(
                     },
                     case_sensitive,
                     &mut local,
-                )
+                );
+                if found {
+                    hits.path.extend(
+                        local
+                            .content
+                            .into_iter()
+                            .map(|r| path.origin_range(r.start, r.end)),
+                    );
+                }
+                found
             }
             Field::Tag => {
                 // * A non-literal tag query (regex, group): match against each tag.
@@ -909,11 +925,20 @@ mod tests {
         assert!(Search::new("[missing]").unwrap().matches(&file).is_none());
     }
 
+    /// The matched substrings of the file path, "Projects/Fox Note.md".
+    fn paths(q: &str) -> Option<Vec<String>> {
+        let path = "Projects/Fox Note.md";
+        hits(q).map(|m| m.path.iter().map(|r| path[r.clone()].to_string()).collect())
+    }
+
     #[test]
     fn file_path_and_tag_fields() {
         assert_eq!(run("file:fox"), Some(vec![]));
         assert_eq!(run("file:projects"), None);
         assert_eq!(run("path:projects"), Some(vec![]));
+        assert_eq!(paths("path:projects"), Some(vec!["Projects".into()]));
+        assert_eq!(paths("path:note"), Some(vec!["Note".into()]));
+        assert_eq!(paths("file:fox"), Some(vec![]));
         assert_eq!(run("tag:#work"), Some(vec![]));
         assert_eq!(run("tag:work/weekly"), Some(vec![]));
         assert_eq!(

@@ -47,6 +47,8 @@ pub struct FileResult {
     pub name: String,
     /// Hit ranges inside `name`, when the query matched the file name.
     pub name_ranges: Vec<Range<usize>>,
+    /// Ranges of `path` a `path:` term matched.
+    pub path_ranges: Vec<Range<usize>>,
     /// Rendered preview of the note's text: markdown → text, capped at
     /// `PREVIEW_MAX` chars with an ellipsis, shown under the file name.
     pub preview: String,
@@ -65,27 +67,43 @@ pub struct FileResult {
 
 impl FileResult {
     /// What this file contributes to the result count: one per occurrence in
-    /// the text (`hits`), plus one per name hit, which Obsidian counts in
-    /// the total but leaves out of the number beside the file name. A
-    /// canvas's card matches count nothing, and its row has no number (a
-    /// canvas of four matching lines and a note of one read "2 results", the
-    /// second a canvas's name).
+    /// the text (`hits`), one per name hit, and what a `path:` match adds.
+    /// Obsidian counts name hits in the total but leaves them out of the
+    /// number beside the file name. A canvas's card matches count nothing,
+    /// and its row has no number (a canvas of four matching lines and a note
+    /// of one read "2 results", the second a canvas's name).
     fn results(&self) -> usize {
         let hits = if self.text.is_some() {
             0
         } else {
             self.hits.len()
         };
-        hits + self.name_ranges.len()
+        hits + self.name_ranges.len() + self.path_hits()
     }
 
-    /// The number beside the file name: its occurrences in the text, none
-    /// for a canvas and none for a name-only hit.
-    fn flair(&self) -> SharedString {
-        if self.text.is_some() || self.hits.is_empty() {
-            SharedString::default()
+    /// What a `path:` match adds: its own hits and, once the title is the
+    /// path, every name hit a second time (Obsidian copies the name's ranges
+    /// into the path's without merging them).
+    fn path_hits(&self) -> usize {
+        if self.path_ranges.is_empty() {
+            0
         } else {
-            self.hits.len().to_string().into()
+            self.path_ranges.len() + self.name_ranges.len()
+        }
+    }
+
+    /// The number beside the file name: its occurrences in the text plus the
+    /// path hits, never a name hit's on its own; empty at zero (a name-only
+    /// hit, a canvas, a `file:` match).
+    fn flair(&self) -> SharedString {
+        let hits = if self.text.is_some() {
+            0
+        } else {
+            self.hits.len()
+        };
+        match hits + self.path_hits() {
+            0 => SharedString::default(),
+            n => n.to_string().into(),
         }
     }
 
@@ -2107,6 +2125,7 @@ pub fn run_search(search: &Search, state: &VaultState) -> Vec<FileResult> {
                 path: path.to_string(),
                 name: name.to_string(),
                 name_ranges: clamp(&hits.name, name.len()),
+                path_ranges: hits.path.clone(),
                 // * The preview is a full markdown render, which over a broad
                 //   query would run for every one of eighteen thousand
                 //   matches. Only the rows the sort puts on top get one; a
@@ -2247,11 +2266,15 @@ fn canvas_result_from_cards(
         return None;
     }
     let name = path.rsplit('/').next().unwrap_or(path);
-    let name_ranges = named.map_or_else(Vec::new, |n| clamp(&n.name, name.len()));
+    let name_ranges = named
+        .as_ref()
+        .map_or_else(Vec::new, |n| clamp(&n.name, name.len()));
+    let path_ranges = named.as_ref().map_or_else(Vec::new, |n| n.path.clone());
     Some(FileResult {
         path: path.to_string(),
         name: name.to_string(),
         name_ranges,
+        path_ranges,
         preview: String::new(),
         matches: match_lines(&text, &hits),
         hits,
@@ -2607,6 +2630,7 @@ mod tests {
             path: path.to_string(),
             name: name.to_string(),
             name_ranges: Vec::new(),
+            path_ranges: Vec::new(),
             preview: String::new(),
             matches: Vec::new(),
             hits: Vec::new(),
@@ -2751,6 +2775,11 @@ mod tests {
         file.hits.push(10..16);
         assert_eq!(file.results(), 3);
         assert_eq!(file.flair(), "2");
+        // * A `path:` hit adds its own hits and the name's again to the
+        // * total, and to the number beside the name.
+        file.path_ranges = vec![7..13];
+        assert_eq!(file.results(), 5);
+        assert_eq!(file.flair(), "4");
     }
 
     #[test]
