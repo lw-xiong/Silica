@@ -4,6 +4,7 @@
 //! Split from `settings.rs` per the audit's module-size finding.
 
 use super::*;
+use crate::a11y::Accessible;
 
 impl SettingsView {
     pub(crate) fn render_nav(
@@ -150,8 +151,9 @@ impl SettingsView {
                 };
                 div()
                     .id(SharedString::from(format!("settings-toggle-{}", item.name)))
+                    .a11y_switch(item.name.clone(), item.desc.clone(), on)
                     .cursor_pointer()
-                    .on_click(cx.listener(move |this, _, window, cx| {
+                    .a11y_on_click(cx.listener(move |this, _, window, cx| {
                         if this.click_dismissed_a_popover(cx) {
                             return;
                         }
@@ -186,8 +188,9 @@ impl SettingsView {
                     .child(
                         div()
                             .id(SharedString::from(format!("settings-menu-{}", typed.key)))
+                            .a11y_button(item.name.clone())
                             .cursor_pointer()
-                            .on_click(cx.listener(move |this, _, _, cx| {
+                            .a11y_on_click(cx.listener(move |this, _, _, cx| {
                                 // * The root closes whatever is open on any
                                 //   click; this one has to survive it, or the
                                 //   menu would shut again as the click bubbles.
@@ -451,6 +454,8 @@ impl SettingsView {
             Control::Button(label) => {
                 let label = label.clone();
                 div()
+                    .id(SharedString::from(format!("settings-button-{}", label)))
+                    .a11y_row_button(label.clone(), item.name.clone())
                     .px_3()
                     .py(px(3.))
                     .rounded_sm()
@@ -461,12 +466,9 @@ impl SettingsView {
                     .text_color(theme.text_muted)
                     .child(label.clone())
                     .cursor_pointer()
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(move |_this, _, _, cx| {
-                            cx.emit(SettingsEvent::ButtonClicked(label.clone()));
-                        }),
-                    )
+                    .a11y_on_click(cx.listener(move |_this, _, _, cx| {
+                        cx.emit(SettingsEvent::ButtonClicked(label.clone()));
+                    }))
                     .into_any_element()
             }
         }
