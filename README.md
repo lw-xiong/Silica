@@ -330,7 +330,7 @@ Silica is independent and not affiliated with Obsidian.
 ## FAQ
 
 **What is Silica?**
-Silica is a native desktop knowledge base written in Rust on GPUI that opens an existing Obsidian vault unchanged — same folder, same `.obsidian` configuration, same Markdown, `.canvas` and `.base` files — with no import or conversion.
+Silica is a free, open-source (MIT) native Rust alternative to Obsidian that opens an existing Obsidian vault unchanged — same folder, same `.obsidian` configuration, same Markdown, `.canvas` and `.base` files — with no import or conversion.
 
 **Is Silica an Obsidian alternative?**
 Yes. Silica is a free, MIT-licensed, native Rust alternative to Obsidian with direct vault compatibility — a clean-room desktop client that opens Obsidian-format vaults unchanged. It is independent and not affiliated with Obsidian.
