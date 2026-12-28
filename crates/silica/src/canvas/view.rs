@@ -996,6 +996,12 @@ impl CanvasView {
     /// The connector dot under an element point on the hovered card.
     fn connector_at(&self, local: CPoint) -> Option<(String, Side)> {
         let id = self.hovered.as_ref()?;
+        // * A single selected card's side midpoints are its resize handles;
+        //   the dot must not steal them, or the card cannot be resized from a
+        //   side at all.
+        if self.scene.selection.nodes.as_slice() == [id.clone()] {
+            return None;
+        }
         let node = self.scene.node(id)?;
         if node.kind == NodeType::Group {
             return None;
@@ -1113,13 +1119,9 @@ impl CanvasView {
             cx.notify();
             return;
         }
-        // * The connector dots sit where the side-midpoint handles do, and
-        //   on a hovered card they are what is drawn there, so they win.
-        if let Some((from, side)) = self.connector_at(local) {
-            self.drag = Some(Drag::Connect { from, side, to: at });
-            cx.notify();
-            return;
-        }
+        // * The resize handles win over the connector dots where they overlap
+        //   (both sit at the side midpoints): a selected card resizes from a
+        //   side, an unselected hovered card connects from one.
         if let Some((id, handle, origin)) = self.handle_at(local) {
             self.scene.begin();
             self.drag = Some(Drag::Resize {
@@ -1128,6 +1130,11 @@ impl CanvasView {
                 origin,
                 press: at,
             });
+            cx.notify();
+            return;
+        }
+        if let Some((from, side)) = self.connector_at(local) {
+            self.drag = Some(Drag::Connect { from, side, to: at });
             cx.notify();
             return;
         }
@@ -1889,7 +1896,12 @@ impl CanvasView {
     /// The connector dots of the hovered card and the marquee.
     fn paint_overlays(&self, theme: &Theme, window: &mut Window) {
         if self.drag.is_none() || matches!(self.drag, Some(Drag::Connect { .. })) {
-            if let Some(node) = self.hovered.as_ref().and_then(|id| self.scene.node(id)) {
+            if let Some(node) = self
+                .hovered
+                .as_ref()
+                .filter(|id| self.scene.selection.nodes.as_slice() != [(*id).clone()])
+                .and_then(|id| self.scene.node(id))
+            {
                 let rect = self.screen_rect(&Rect::of(node));
                 for side in [Side::Top, Side::Right, Side::Bottom, Side::Left] {
                     let c = anchor(&rect, side);
