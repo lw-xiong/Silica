@@ -69,6 +69,9 @@ cd site && npm run serve                  # the same, served on http://localhost
 
 ## Conventions
 
+- Every change adds a fragment in `.changes/<slug>.md` (see `.changes/README.md`);
+  never edit `CHANGELOG.md` by hand — `scripts/changes-merge.sh <version>` folds
+  the fragments in at release.
 - Vault-relative paths use `/` and keep original case; comparisons are case-insensitive.
 - Positions are zero-based line/column plus byte offset, like Obsidian's `Pos`.
 - Tests that need a vault build one in a `tempfile::tempdir()`; never depend on the developer's vault.

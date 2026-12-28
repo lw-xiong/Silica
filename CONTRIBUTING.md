@@ -62,9 +62,15 @@ Lowercase `feat(scope):` / `fix(scope):` / `perf(scope):` subjects with a prose
 body explaining *why*. Deliberate omissions and simplifications go in the body,
 not silently skipped. Non-trivial logic leaves one runnable check behind.
 
+Every change adds one fragment in `.changes/<slug>.md` — the release-note
+entry for that change (see `.changes/README.md`) — and never edits
+`CHANGELOG.md` by hand.
+
 ## Releases (maintainers)
 
 One release commit per batch: bump `version` in `Cargo.toml`
-(`[workspace.package]`) and the badge in `README.md` together, then push. CI
+(`[workspace.package]`) and the badge in `README.md` together, run
+`scripts/changes-merge.sh <version>` to fold `.changes/` into `CHANGELOG.md`,
+then push. CI
 (test matrix on Linux/Windows/macOS, the xvfb GUI job, and the audit job) runs
 on every push; a red pipeline on `main` is fixed before the next push.
