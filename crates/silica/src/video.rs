@@ -112,7 +112,7 @@ pub fn probe(path: &Path) -> Option<Info> {
             let (num, den) = s.split_once('/')?;
             let num: f32 = num.parse().ok()?;
             let den: f32 = den.parse().ok()?;
-            (den > 0.0 && num > 0.0).then(|| num / den)
+            (den > 0.0 && num > 0.0).then_some(num / den)
         })
         .filter(|f| f.is_finite() && *f > 0.0)
         .unwrap_or(25.0);
