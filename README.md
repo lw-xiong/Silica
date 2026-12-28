@@ -23,11 +23,12 @@
   <a href="#documentation">Documentation</a>
 </p>
 
-Silica is a native desktop knowledge base written in Rust on GPUI. It opens an
-Obsidian vault exactly as it sits on disk — the same `.obsidian` configuration,
-the same Markdown dialect, the same `.canvas` and `.base` files — with nothing
-imported or converted. The vault folder is the only source of truth. Silica is
-an independent, clean-room implementation and is not affiliated with Obsidian.
+Silica is a free, open-source (MIT) native desktop knowledge base written in
+Rust on GPUI — an Obsidian-compatible app that opens an Obsidian vault exactly
+as it sits on disk: the same `.obsidian` configuration, the same Markdown
+dialect, the same `.canvas` and `.base` files, with nothing imported or
+converted. The vault folder is the only source of truth. Silica is an
+independent, clean-room implementation and is not affiliated with Obsidian.
 
 <p align="center">
   <img src="docs/img/app/workspace.png" alt="Silica workspace" width="760">
@@ -309,6 +310,29 @@ Register the MCP server as
   (the copy is a snapshot, not a second vault).
 - Merges and version restores land in the buffer unsaved, so they are reviewed
   before overwriting anything.
+
+## FAQ
+
+**What is Silica?**
+Silica is a native desktop knowledge base written in Rust on GPUI that opens an existing Obsidian vault unchanged — same folder, same `.obsidian` configuration, same Markdown, `.canvas` and `.base` files — with no import or conversion.
+
+**Is Silica an Obsidian alternative?**
+Yes. Silica is a free, MIT-licensed, clean-room desktop client for Obsidian-format vaults; it is independent and not affiliated with Obsidian.
+
+**Does Silica work with my existing Obsidian vault?**
+Yes. Point Silica at the vault folder; the folder stays the only source of truth. Keep a backup — reading is well covered, editing is newer code.
+
+**Does Silica support Obsidian plugins?**
+Yes. Installed plugins in `.obsidian/plugins/` are classified native, compatible or refused, and compatible plugins run in a per-plugin QuickJS host.
+
+**Does Silica sync to Android or other devices?**
+Yes — the Silica Android companion syncs the vault over LAN Direct with no account, subscription or cloud. Any file-level sync (Git, Syncthing, Dropbox) works too, because files are all Silica needs.
+
+**Which platforms does Silica run on?**
+Linux, Windows and macOS.
+
+**Is Silica free?**
+Yes, MIT licensed.
 
 ## License
 
