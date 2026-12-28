@@ -68,9 +68,6 @@ impl SettingsView {
                     ),
             )
             .child(group_title(crate::i18n::t("Options"), theme));
-        for tab in Tab::OPTIONS {
-            nav = nav.child(self.nav_item(*tab, theme, cx));
-        }
         let plugin_tabs: Vec<&'static str> = match &self.state {
             Some(state) => PLUGIN_TABS
                 .iter()
@@ -83,13 +80,20 @@ impl SettingsView {
                 .collect(),
             None => Vec::new(),
         };
+        let total = Tab::OPTIONS.len() + plugin_tabs.len();
+        let mut pos = 0;
+        for tab in Tab::OPTIONS {
+            pos += 1;
+            nav = nav.child(self.nav_item(*tab, theme, cx, (pos, total)));
+        }
         if !plugin_tabs.is_empty() {
             nav = nav.child(group_title("Core plugins", theme));
             for id in plugin_tabs {
-                nav = nav.child(self.nav_item(Tab::Plugin(id), theme, cx));
+                pos += 1;
+                nav = nav.child(self.nav_item(Tab::Plugin(id), theme, cx, (pos, total)));
             }
         }
-        nav
+        nav.a11y_tab_list(total)
     }
 
     pub(crate) fn nav_item(
@@ -97,10 +101,13 @@ impl SettingsView {
         tab: Tab,
         theme: &Theme,
         cx: &mut Context<Self>,
+        set: (usize, usize),
     ) -> gpui::Stateful<gpui::Div> {
         let active = self.tab == tab;
+        let name = crate::i18n::t(tab.name());
         div()
             .id(SharedString::from(format!("settings-nav-{}", tab.name())))
+            .a11y_tab(name.clone(), set, active)
             .mx_2()
             .px_2()
             .py(px(5.))
@@ -110,13 +117,13 @@ impl SettingsView {
             .text_color(if active { theme.text } else { theme.text_muted })
             .when(active, |d| d.bg(theme.bg_active))
             .hover(|s| s.bg(theme.bg_alt))
-            .on_click(cx.listener(move |this, _, window, cx| {
+            .a11y_on_click(cx.listener(move |this, _, window, cx| {
                 if this.click_dismissed_a_popover(cx) {
                     return;
                 }
                 this.select_tab(tab, window, cx)
             }))
-            .child(crate::i18n::t(tab.name()))
+            .child(name)
     }
 
     pub(crate) fn render_control(

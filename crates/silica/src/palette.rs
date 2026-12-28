@@ -4,6 +4,7 @@
 //! first, then the commands used this session, then the rest in Obsidian's
 //! registration order.
 
+use crate::a11y::Accessible;
 use crate::text_input::{InputEvent, TextInput};
 use crate::theme::Theme;
 use gpui::{
@@ -234,6 +235,7 @@ impl CommandPalette {
                 Some(
                     div()
                         .id(("palette-row", ix))
+                        .a11y_list_item(c.name.clone(), (ix + 1, self.items.len()))
                         .w_full()
                         .h(px(ROW_HEIGHT))
                         .px_3()
@@ -246,7 +248,7 @@ impl CommandPalette {
                         .cursor_pointer()
                         .when(selected, |d| d.bg(theme.bg_active))
                         .hover(|s| s.bg(theme.bg_alt))
-                        .on_click(cx.listener(move |this, _, _, cx| {
+                        .a11y_on_click(cx.listener(move |this, _, _, cx| {
                             this.selected = ix;
                             this.run_selected(cx);
                         }))
