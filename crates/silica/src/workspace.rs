@@ -7015,7 +7015,7 @@ impl Workspace {
                         .map(|path| state.vault().root().join(path))
                 });
                 match target {
-                    Some(full) => cx.open_url(&format!("file://{}", full.display())),
+                    Some(full) => cx.open_url(&file_url(&full)),
                     None => self.report("No file is open", cx),
                 }
             }
@@ -9720,13 +9720,26 @@ fn percent_encode_path(path: &str) -> String {
     let mut out = String::with_capacity(path.len());
     for byte in path.as_bytes() {
         match byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' | b'/' => {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' | b'/' | b':' => {
                 out.push(*byte as char)
             }
             _ => out.push_str(&format!("%{byte:02X}")),
         }
     }
     out
+}
+
+/// A `file://` URI for a local path: forward slashes, a leading slash on a
+/// Windows drive path (`file:///C:/...`), and every byte outside the
+/// URI-unreserved set escaped.
+pub fn file_url(path: &std::path::Path) -> String {
+    let text = path.to_string_lossy().replace('\\', "/");
+    let absolute = if text.starts_with('/') {
+        text
+    } else {
+        format!("/{text}")
+    };
+    format!("file://{}", percent_encode_path(&absolute))
 }
 
 fn mention_sections(
@@ -13209,6 +13222,18 @@ mod tests {
     fn file_kinds_are_named_in_lower_case() {
         assert_eq!(kind_name(FileKind::Markdown), "markdown");
         assert_eq!(kind_name(FileKind::Other), "other");
+    }
+
+    #[test]
+    fn file_url_spells_posix_and_windows_paths() {
+        assert_eq!(
+            file_url(std::path::Path::new("/home/lwx/Silica Vault/a b.md")),
+            "file:///home/lwx/Silica%20Vault/a%20b.md"
+        );
+        assert_eq!(
+            file_url(std::path::Path::new("C:\\Users\\lwx\\v\\a#b.mp4")),
+            "file:///C:/Users/lwx/v/a%23b.mp4"
+        );
     }
 
     #[test]

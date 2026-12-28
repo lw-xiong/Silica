@@ -1105,7 +1105,7 @@ impl ReadingView {
                     self.video_start(path, info, at, cx);
                 }
                 // * Not a video after all: the system player, as before.
-                None => cx.open_url(&format!("file://{}", path.display())),
+                None => cx.open_url(&crate::workspace::file_url(&path)),
             },
         }
     }

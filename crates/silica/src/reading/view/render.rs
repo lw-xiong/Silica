@@ -985,7 +985,7 @@ impl<'a> Renderer<'a> {
     /// A video nothing here can play: the card that opens the system player,
     /// which is what every video embed did before the in-app one.
     fn video_card(&self, path: &std::path::Path, label: &str, t: &Theme) -> AnyElement {
-        let target = format!("file://{}", path.display());
+        let target = crate::workspace::file_url(path);
         div()
             .my_1()
             .border_1()

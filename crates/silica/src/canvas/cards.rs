@@ -585,7 +585,7 @@ impl Cards {
             // * A canvas card has no player; its video opens in the system
             //   one, as it always has.
             on_video: Rc::new(|path, _, _, cx| {
-                cx.open_url(&format!("file://{}", path.display()));
+                cx.open_url(&crate::workspace::file_url(path));
             }),
             video: Rc::new(std::cell::RefCell::new(None)),
             // * A canvas card has no canvas host either; the file card's own
