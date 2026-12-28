@@ -1334,7 +1334,8 @@ impl Workspace {
                 .into_any_element()
         };
         let button = |id: &'static str, name: &'static str, command: &'static str| {
-            icon_button(id, name, theme).on_click(
+            let label = self.command_name(command, cx);
+            icon_button(id, name, theme).a11y_button(label).on_click(
                 cx.listener(move |this, _, window, cx| this.run_command(command, window, cx)),
             )
         };
@@ -1410,7 +1411,8 @@ impl Workspace {
     ) -> gpui::Div {
         let menu = self.render_vault_menu(theme, window, cx);
         let button = |id: &'static str, name: &'static str, command: &'static str| {
-            icon_button(id, name, theme).on_click(
+            let label = self.command_name(command, cx);
+            icon_button(id, name, theme).a11y_button(label).on_click(
                 cx.listener(move |this, _, window, cx| this.run_command(command, window, cx)),
             )
         };
@@ -1876,6 +1878,7 @@ impl Workspace {
                                     .child(
                                         div()
                                             .id(("tab-close", ix))
+                                            .a11y_button("Close tab")
                                             .group("tab-close")
                                             .flex_shrink_0()
                                             .w(px(20.))
@@ -1935,6 +1938,7 @@ impl Workspace {
             .child(
                 div()
                     .id("new-tab")
+                    .a11y_button("New tab")
                     .flex_shrink_0()
                     .ml(px(8.))
                     .mr(px(4.))

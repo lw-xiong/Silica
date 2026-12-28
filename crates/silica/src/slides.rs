@@ -11,6 +11,7 @@
 //! and the stage keeps the reading view's metrics at the slide's body size
 //! rather than a separate slide style.
 
+use crate::a11y::Accessible;
 use crate::assets::icon;
 use crate::canvas::cards::Scaled;
 use crate::reading::model::{Model, RBlock};
@@ -342,6 +343,11 @@ fn arrow(
 ) -> gpui::AnyElement {
     div()
         .id(id)
+        .a11y_button(if id == "slides-previous" {
+            "Previous slide"
+        } else {
+            "Next slide"
+        })
         .w(px(36.))
         .h(px(30.))
         .flex()
@@ -402,6 +408,7 @@ impl Render for SlidesView {
             .child(
                 div()
                     .id("slides-close")
+                    .a11y_button("Close")
                     .absolute()
                     .top(px(8.))
                     .right(px(8.))
