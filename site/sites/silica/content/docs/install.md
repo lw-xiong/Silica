@@ -15,8 +15,8 @@ Releases are published on [GitHub](https://github.com/lw-xiong/Silica/releases) 
 silicon — each with a `.sha256` checksum beside it.
 
 ```shell
-tar xf silica-0.9.64-x86_64-unknown-linux-gnu.tar.gz
-sha256sum -c silica-0.9.64-x86_64-unknown-linux-gnu.tar.gz.sha256   # the checksum beside it
+tar xf silica-1.0.1-x86_64-unknown-linux-gnu.tar.gz
+sha256sum -c silica-1.0.1-x86_64-unknown-linux-gnu.tar.gz.sha256   # the checksum beside it
 ./silica ~/notes
 ```
 

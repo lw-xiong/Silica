@@ -15,8 +15,8 @@ so in place, rather than describing Obsidian's behavior and leaving you to find 
 > **Note** Silica is an independent implementation and is not affiliated with Obsidian.
 > Obsidian is a trademark of Dynalist Inc.
 
-> **Warning** This is version 0.9.73. The reader and the writer are both substantially
-> complete, but it is still an early alpha and it edits your files in place: keep a backup
+> **Warning** This is version 1.0.1. The reader and the writer are both complete,
+> but it is a young editor and it edits your files in place: keep a backup
 > of any vault you open with it, and see
 > [what differs from Obsidian](/docs/reference/differences/) for the current gaps.
 

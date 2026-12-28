@@ -1,10 +1,10 @@
 ---
 title: Download
 layout: page
-description: Download Silica 0.9.64 for Linux, Windows or macOS — one archive per platform, each with a .sha256 checksum beside it. There is no installer: unpack it and run it against a vault. Free software under the MIT license.
+description: Download Silica 1.0.1 for Linux, Windows or macOS — one archive per platform, each with a .sha256 checksum beside it. There is no installer: unpack it and run it against a vault. Free software under the MIT license.
 ---
 <section class="hero" style="padding-bottom:24px">
-  <span class="badge pre">v0.9.64 · MIT · no installer, no account</span>
+  <span class="badge pre">v1.0.1 · MIT · no installer, no account</span>
   <h1>Unpack it and point it at a vault.</h1>
   <p class="lede">
     Every release builds one archive per platform, each published with a <code>.sha256</code>
@@ -13,8 +13,8 @@ description: Download Silica 0.9.64 for Linux, Windows or macOS — one archive 
   </p>
   <div class="btn-row">
     <a class="btn primary" id="dl-main" data-dl-main
-       href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-0.9.64-x86_64-unknown-linux-gnu.tar.gz">Download for Linux</a>
-    <a class="btn" href="/releases/">What is in 0.9.64</a>
+       href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-1.0.1-x86_64-unknown-linux-gnu.tar.gz">Download for Linux</a>
+    <a class="btn" href="/releases/">What is in 1.0.1</a>
     <a class="btn" href="/docs/install/">Installing, in the manual</a>
   </div>
   <p class="dim small" style="margin-top:22px">
@@ -36,8 +36,8 @@ description: Download Silica 0.9.64 for Linux, Windows or macOS — one archive 
   <div class="dl-grid">
     <div class="dl" data-platform="linux">
       <h3>Linux</h3>
-      <p class="os">x86-64 · <code>.tar.gz</code> · about 28 MB</p>
-      <a class="btn primary" href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-0.9.64-x86_64-unknown-linux-gnu.tar.gz">Download 0.9.64</a>
+      <p class="os">x86-64 · <code>.tar.gz</code> · about 26 MB</p>
+      <a class="btn primary" href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-1.0.1-x86_64-unknown-linux-gnu.tar.gz">Download 1.0.1</a>
       <ul>
         <li>Needs a Vulkan-capable driver; Wayland and X11 both work</li>
         <li>The reference machine: NixOS on Wayland with an NVIDIA GPU</li>
@@ -48,7 +48,7 @@ description: Download Silica 0.9.64 for Linux, Windows or macOS — one archive 
     <div class="dl" data-platform="windows">
       <h3>Windows</h3>
       <p class="os">x86-64 · <code>.zip</code> · about 19 MB</p>
-      <a class="btn" href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-0.9.64-x86_64-pc-windows-msvc.zip">Download 0.9.64</a>
+      <a class="btn" href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-1.0.1-x86_64-pc-windows-msvc.zip">Download 1.0.1</a>
       <ul>
         <li>Run on Windows 11: starts, opens a vault and draws the hidden frame there too</li>
         <li>Not code signed: SmartScreen warns on first launch —
@@ -57,8 +57,8 @@ description: Download Silica 0.9.64 for Linux, Windows or macOS — one archive 
     </div>
     <div class="dl" data-platform="macos">
       <h3>macOS</h3>
-      <p class="os">Apple silicon (arm64) · <code>.tar.gz</code> · about 20 MB</p>
-      <a class="btn" href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-0.9.64-x86_64-apple-darwin.tar.gz">Download 0.9.64</a>
+      <p class="os">Apple silicon (arm64) · <code>.tar.gz</code> · about 18 MB</p>
+      <a class="btn" href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-1.0.1-x86_64-apple-darwin.tar.gz">Download 1.0.1</a>
       <ul>
         <li>Run on Apple silicon, where it draws Obsidian's macOS frame and uses the
         platform's text system; there is no Intel build</li>
@@ -70,7 +70,7 @@ description: Download Silica 0.9.64 for Linux, Windows or macOS — one archive 
   <p class="dim small" style="margin-top:18px">
     Check what you downloaded against the
     <code>.sha256</code> file published beside it in the same release:
-    <code>sha256sum -c silica-0.9.64-x86_64-unknown-linux-gnu.tar.gz.sha256</code> on Linux,
+    <code>sha256sum -c silica-1.0.1-x86_64-unknown-linux-gnu.tar.gz.sha256</code> on Linux,
     <code>shasum -a 256 -c …</code> on macOS, <code>Get-FileHash</code> on Windows.
     <a href="/releases/">Every release, newest first →</a>
   </p>
@@ -83,7 +83,7 @@ description: Download Silica 0.9.64 for Linux, Windows or macOS — one archive 
     opens it, Silica opens it, and it does not matter whether the folder has an
     <code>.obsidian</code> directory in it yet.
   </p>
-  <figure class="code"><span class="code-lang">shell</span><pre><code>tar xf silica-0.9.64-x86_64-unknown-linux-gnu.tar.gz
+  <figure class="code"><span class="code-lang">shell</span><pre><code>tar xf silica-1.0.1-x86_64-unknown-linux-gnu.tar.gz
 ./silica ~/notes                      # open a vault
 ./silica ~/notes --note "Welcome"     # open it on a note
 ./silica ~/notes --note "Spec#Parser" # open it scrolled to a heading</code></pre></figure>
@@ -129,7 +129,7 @@ cargo test --workspace                      # the library suites, including the 
   <h2>Before you open a vault you care about</h2>
   <p class="lede">
     Silica reads a vault well and writes one carefully, but writing is the newer half and this
-    is v0.9.64. Two habits cost nothing and remove the whole risk:
+    is v1.0.1. Two habits cost nothing and remove the whole risk:
   </p>
   <ul>
     <li><strong>Have a backup.</strong> A copy of the folder, or a git repository in it, or
