@@ -3,20 +3,28 @@
   "title": "Silica",
   "host": "silica.cc",
   "baseUrl": "/",
-  "description": "Silica is a native Rust alternative to Obsidian that opens Obsidian vaults unchanged \u2014 same folder, same configuration, same Markdown. Actively maintained, free software under the MIT license, and not affiliated with Obsidian.",
+  "description": "Silica is a native Rust alternative to Obsidian that opens Obsidian vaults unchanged — same folder, same configuration, same Markdown. Actively maintained, free software under the MIT license, and not affiliated with Obsidian.",
   "schema": {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     "name": "Silica",
-    "description": "Silica is a native Rust alternative to Obsidian that opens Obsidian vaults unchanged \u2014 same folder, same configuration, same Markdown.",
+    "description": "Silica is a native Rust alternative to Obsidian that opens Obsidian vaults unchanged — same folder, same configuration, same Markdown.",
     "applicationCategory": "ProductivityApplication",
     "operatingSystem": "Linux, Windows, macOS",
     "license": "https://opensource.org/license/mit",
     "codeRepository": "https://github.com/lw-xiong/Silica",
     "downloadUrl": "https://github.com/lw-xiong/Silica/releases/latest",
     "softwareVersion": "1.0.1",
-    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-    "author": { "@type": "Person", "name": "Alexander Davin Kristanto", "url": "https://github.com/lw-xiong" }
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "author": {
+      "@type": "Person",
+      "name": "Alexander Davin Kristanto",
+      "url": "https://github.com/lw-xiong"
+    }
   },
   "footer": "Silica is free software under the MIT license. An independent implementation, not affiliated with Obsidian.",
   "mark": "/assets/logo.png",
@@ -94,6 +102,10 @@
         {
           "text": "Coming from Obsidian",
           "url": "/docs/from-obsidian/"
+        },
+        {
+          "text": "Silica vs Obsidian",
+          "url": "/docs/silica-vs-obsidian/"
         }
       ]
     },
