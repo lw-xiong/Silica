@@ -342,6 +342,18 @@ struct Palette {
     link: Hsla,
     tag: Hsla,
     code_bg: Hsla,
+    /// The `--code-*` token colours `silica-highlight` runs paint with.
+    code_normal: Hsla,
+    code_comment: Hsla,
+    code_keyword: Hsla,
+    code_string: Hsla,
+    code_function: Hsla,
+    code_value: Hsla,
+    code_operator: Hsla,
+    code_punctuation: Hsla,
+    code_property: Hsla,
+    code_tag: Hsla,
+    code_important: Hsla,
     highlight_bg: Hsla,
     selection: Hsla,
     border: Hsla,
@@ -368,6 +380,17 @@ impl Palette {
             link: t.link,
             tag: t.tag,
             code_bg: t.code_bg,
+            code_normal: t.code_normal,
+            code_comment: t.code_comment,
+            code_keyword: t.code_keyword,
+            code_string: t.code_string,
+            code_function: t.code_function,
+            code_value: t.code_value,
+            code_operator: t.code_operator,
+            code_punctuation: t.code_punctuation,
+            code_property: t.code_property,
+            code_tag: t.code_tag,
+            code_important: t.code_important,
             highlight_bg: t.highlight_bg,
             selection,
             border: t.border,
@@ -650,6 +673,9 @@ pub struct Editor {
     find: FindState,
     _subscriptions: Vec<Subscription>,
     highlights: Arc<Vec<Vec<HighlightSpan>>>,
+    /// Syntax-highlighting runs for fenced code blocks, per line, from the
+    /// same parse as the highlights.
+    code_runs: Arc<Vec<Vec<CodeRun>>>,
     /// Live Preview's block widgets with the lines each covers, from the
     /// same parse as the highlights.
     widgets: Arc<Vec<(Range<usize>, Widget)>>,
@@ -842,6 +868,7 @@ impl Editor {
             dragging: false,
             thumb_drag: None,
             highlights: Arc::new(vec![Vec::new()]),
+            code_runs: Arc::new(vec![Vec::new()]),
             widgets: Arc::new(Vec::new()),
             flairs: Arc::new(Vec::new()),
             widget_heights: HashMap::new(),
@@ -918,6 +945,7 @@ impl Editor {
         self.buf.anchor = 0;
         self.widgets = Arc::new(Vec::new());
         self.flairs = Arc::new(Vec::new());
+        self.code_runs = Arc::new(Vec::new());
         self.widget_heights.clear();
         self.scroll_line = 0;
         self.scroll_px = px(0.);
@@ -2098,6 +2126,7 @@ impl Editor {
                     let started = Instant::now();
                     let doc = silica_markdown::parse(&text);
                     let lines = highlight_lines(&doc);
+                    let code = code_highlights(&doc);
                     let foldables = fold::foldables(&doc, &text, fold_options);
                     let widgets = match &widget_source {
                         Some(source) => {
@@ -2129,6 +2158,7 @@ impl Editor {
                         flairs,
                         foldables,
                         spell,
+                        code,
                     )
                 })
                 .await;
@@ -2153,6 +2183,7 @@ impl Editor {
                 editor.widgets = Arc::new(widgets);
                 editor.flairs = Arc::new(result.7);
                 editor.spell_ranges = Arc::new(result.9);
+                editor.code_runs = Arc::new(result.10);
                 // * Unlike the decorations, a stale set of foldables is worse
                 //   than none: resolving the folds against another text's
                 //   lines would drop them. Only the parse of the current text
@@ -3090,6 +3121,7 @@ fn run_for(
 fn runs_for_display(
     display: &DisplayLine,
     spans: &[HighlightSpan],
+    code: &[CodeRun],
     base: &TextStyle,
     p: &Palette,
 ) -> Vec<TextRun> {
@@ -3101,14 +3133,39 @@ fn runs_for_display(
             runs.push(run);
         }
     };
-    // * The stretches no construct covers take the same treatment, which on a
-    //   done task is most of the line.
-    let plain = |len: usize| run_for(&[], base, len, p, done);
     for piece in &display.pieces {
         match piece {
             Piece::Copy { source, len, .. } => {
                 let (s0, s1) = (*source, source + len);
                 let mut at = s0;
+                let mut emit = |kinds: &[HighlightKind], from: usize, to: usize| {
+                    // Inside a fenced block the code runs decide the colour
+                    // and the emphasis; the markdown span still gives the
+                    // mono family and the block's background.
+                    let mut cut = from;
+                    for run in code.iter().filter(|r| r.end > from && r.start < to) {
+                        let (a, b) = (run.start.max(from), run.end.min(to));
+                        if b <= a || a < cut {
+                            continue;
+                        }
+                        if a > cut {
+                            push(run_for(kinds, base, a - cut, p, done));
+                        }
+                        let mut text = run_for(kinds, base, b - a, p, done);
+                        text.color = code_colour(run.style.paint, p);
+                        if run.style.bold {
+                            text.font.weight = FontWeight::BOLD;
+                        }
+                        if run.style.italic {
+                            text.font.style = FontStyle::Italic;
+                        }
+                        push(text);
+                        cut = b;
+                    }
+                    if cut < to {
+                        push(run_for(kinds, base, to - cut, p, done));
+                    }
+                };
                 for (range, kinds) in &flat {
                     let start = range.start.max(s0);
                     let end = range.end.min(s1);
@@ -3116,13 +3173,13 @@ fn runs_for_display(
                         continue;
                     }
                     if start > at {
-                        push(plain(start - at));
+                        emit(&[], at, start);
                     }
-                    push(run_for(kinds, base, end - start, p, done));
+                    emit(kinds, start, end);
                     at = end;
                 }
                 if at < s1 {
-                    push(plain(s1 - at));
+                    emit(&[], at, s1);
                 }
             }
             Piece::Sub {
@@ -3271,6 +3328,159 @@ fn source_display(text: &str, spans: &[HighlightSpan]) -> DisplayLine {
     DisplayLine::verbatim(text, preview::line_block(spans).0, Default::default())
 }
 
+/// A run of highlighted code on one line, in that line's own offsets.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CodeRun {
+    pub start: usize,
+    pub end: usize,
+    pub style: silica_highlight::Style,
+}
+
+/// The theme colour a highlighted code run is painted from.
+fn code_colour(paint: silica_highlight::Paint, p: &Palette) -> Hsla {
+    match paint {
+        silica_highlight::Paint::Normal => p.code_normal,
+        silica_highlight::Paint::Comment => p.code_comment,
+        silica_highlight::Paint::Keyword => p.code_keyword,
+        silica_highlight::Paint::String => p.code_string,
+        silica_highlight::Paint::Function => p.code_function,
+        silica_highlight::Paint::Value => p.code_value,
+        silica_highlight::Paint::Operator => p.code_operator,
+        silica_highlight::Paint::Punctuation => p.code_punctuation,
+        silica_highlight::Paint::Property => p.code_property,
+        silica_highlight::Paint::Tag => p.code_tag,
+        silica_highlight::Paint::Important => p.code_important,
+    }
+}
+
+/// Syntax highlighting for every fenced code block, bucketed per line.
+///
+/// `silica-highlight` is a port of Prism, the highlighter Obsidian uses on
+/// rendered blocks. The body the parser hands back has its fence and
+/// indentation stripped, so an offset in it is not an offset in the
+/// document: each body line is mapped back to the document line it came
+/// from, the difference in length being the prefix the parser removed.
+fn code_highlights(doc: &silica_markdown::Document<'_>) -> Vec<Vec<CodeRun>> {
+    let lines = silica_markdown::LineIndex::new(doc.source);
+    let mut out: Vec<Vec<CodeRun>> = vec![Vec::new(); lines.line_count()];
+    collect_code_runs(doc.source, &doc.blocks, &lines, &mut out);
+    for line in &mut out {
+        line.sort_by_key(|r| (r.start, std::cmp::Reverse(r.end)));
+    }
+    out
+}
+
+fn collect_code_runs(
+    source: &str,
+    blocks: &[silica_markdown::Block<'_>],
+    lines: &silica_markdown::LineIndex,
+    out: &mut Vec<Vec<CodeRun>>,
+) {
+    for block in blocks {
+        match &block.kind {
+            silica_markdown::BlockKind::CodeBlock {
+                fence: Some(_),
+                info,
+                content,
+            } => {
+                let runs = silica_highlight::highlight(content, info.as_deref());
+                if runs.is_empty() {
+                    continue;
+                }
+                let first = lines.pos(block.span.start).line as usize;
+                let last = lines
+                    .pos(block.span.end.saturating_sub(1).max(block.span.start))
+                    .line as usize;
+                // Each body line, where it starts in `content`, the document
+                // line it came from, and the prefix stripped off it.
+                let mut at = 0usize;
+                let mut mapped: Vec<(usize, usize, usize, usize)> = Vec::new();
+                for (ix, body_line) in content.split_inclusive('\n').enumerate() {
+                    let doc_line = first + 1 + ix;
+                    let start = at;
+                    at += body_line.len();
+                    if doc_line > last || doc_line >= lines.line_count() {
+                        break;
+                    }
+                    let ls = lines.line_start(doc_line);
+                    let le = if doc_line + 1 < lines.line_count() {
+                        lines.line_start(doc_line + 1)
+                    } else {
+                        source.len()
+                    };
+                    let doc_text = source[ls..le].trim_end_matches(['\n', '\r']);
+                    let body_text = body_line.trim_end_matches(['\n', '\r']);
+                    // A body line the parser rebuilt rather than sliced -- a
+                    // tab expanded, say -- cannot be placed, so it is left
+                    // plain rather than placed wrongly.
+                    let Some(indent) = doc_text
+                        .len()
+                        .checked_sub(body_text.len())
+                        .filter(|_| doc_text.ends_with(body_text))
+                    else {
+                        continue;
+                    };
+                    mapped.push((start, start + body_text.len(), doc_line, indent));
+                }
+                for run in runs {
+                    for (line_start, line_end, doc_line, indent) in &mapped {
+                        let from = run.start.max(*line_start);
+                        let to = run.end.min(*line_end);
+                        if to <= from {
+                            continue;
+                        }
+                        out[*doc_line].push(CodeRun {
+                            start: indent + (from - line_start),
+                            end: indent + (to - line_start),
+                            style: run.style,
+                        });
+                    }
+                }
+            }
+            silica_markdown::BlockKind::BlockQuote { children }
+            | silica_markdown::BlockKind::Callout { children, .. }
+            | silica_markdown::BlockKind::FootnoteDefinition { children, .. } => {
+                collect_code_runs(source, children, lines, out)
+            }
+            silica_markdown::BlockKind::List { items, .. } => {
+                for item in items {
+                    collect_code_runs(source, &item.children, lines, out);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Moves every run's end back onto a character boundary of `text`, and
+/// inside it. The spans a line is styled with are the last parse's, and
+/// between a change of text and the parse that follows it they are another
+/// text's: a run can then end inside a character of this one, and the text
+/// system on Windows slices the line at each run's end and panics on such a
+/// cut. The frame after the parse draws the line with its own spans.
+fn fit_runs(runs: &mut Vec<TextRun>, text: &str) {
+    let mut built = 0;
+    let mut kept = 0;
+    let mut first = runs.first().cloned();
+    runs.retain_mut(|run| {
+        built += run.len;
+        let mut end = built.min(text.len());
+        while !text.is_char_boundary(end) {
+            end -= 1;
+        }
+        let end = end.max(kept);
+        run.len = end - kept;
+        kept = end;
+        run.len > 0
+    });
+    if runs.is_empty() {
+        if let Some(mut run) = first.take() {
+            run.len = 0;
+            runs.push(run);
+        }
+    }
+}
+
 /// Paints each task's box over its placeholder in `shaped`, whose first row
 /// starts at `origin`: a rounded square of about an em, at the left of the
 /// placeholder and centred on the row, outlined while open and filled with
@@ -3327,9 +3537,11 @@ fn shape_display(
     wrap_width: Option<Pixels>,
     display: DisplayLine,
     spans: &[HighlightSpan],
+    code: &[CodeRun],
     p: &Palette,
 ) -> Shaped {
-    let runs = runs_for_display(&display, spans, style, p);
+    let mut runs = runs_for_display(&display, spans, code, style, p);
+    fit_runs(&mut runs, &display.text);
     let size = font_size * display.scale;
     // * Headings keep Obsidian's tighter line height, never below the body's.
     let row_height = if display.scale > 1.0 {
@@ -3494,6 +3706,7 @@ impl Element for EditorElement {
             }
             let palette = editor.palette.clone();
             let highlights = editor.highlights.clone();
+            let code_runs = editor.code_runs.clone();
             let flairs = editor.flairs.clone();
             let count = editor.line_count();
             let scroll_line = editor.scroll_line.min(count - 1);
@@ -3666,6 +3879,7 @@ impl Element for EditorElement {
                     continue;
                 }
                 let spans = highlights.get(line).map(Vec::as_slice).unwrap_or(&[]);
+                let code = code_runs.get(line).map(Vec::as_slice).unwrap_or(&[]);
                 let shaped = shape_display(
                     window,
                     &text_style,
@@ -3674,6 +3888,7 @@ impl Element for EditorElement {
                     wrap_width,
                     editor.display_for(line),
                     spans,
+                    code,
                     &palette,
                 );
                 let rows = shaped.rows();
@@ -3931,6 +4146,10 @@ impl Element for EditorElement {
                         wrap_width,
                         editor.display_for(cursor_line_ix),
                         highlights
+                            .get(cursor_line_ix)
+                            .map(Vec::as_slice)
+                            .unwrap_or(&[]),
+                        code_runs
                             .get(cursor_line_ix)
                             .map(Vec::as_slice)
                             .unwrap_or(&[]),
@@ -4493,6 +4712,38 @@ mod tests {
     }
 
     #[test]
+    fn a_fenced_block_gets_code_runs_on_its_own_lines() {
+        let src = "```rust\nfn main() {}\n```\n\ntext\n";
+        let doc = silica_markdown::parse(src);
+        let runs = code_highlights(&doc);
+        assert!(runs.len() >= 5);
+        assert!(runs[0].is_empty(), "the fence line has no code runs");
+        assert!(!runs[1].is_empty(), "the body line has code runs");
+        assert!(
+            runs[1]
+                .iter()
+                .any(|r| r.style.paint == silica_highlight::Paint::Keyword),
+            "rust `fn` is a keyword"
+        );
+        assert!(runs[2..].iter().all(Vec::is_empty));
+    }
+
+    #[test]
+    fn an_indented_or_unhighlighted_block_gets_no_code_runs() {
+        for src in [
+            "    let x = 1;\n",
+            "```\nlet x = 1;\n```\n",
+            "```madeup\nlet x = 1;\n```\n",
+        ] {
+            let doc = silica_markdown::parse(src);
+            assert!(
+                code_highlights(&doc).iter().all(Vec::is_empty),
+                "{src:?} should have no code runs"
+            );
+        }
+    }
+
+    #[test]
     fn end_of_display_is_the_end_of_the_source_line() {
         // * Trailing markup displays nothing, so `to_source` has no piece to
         //   match at the end and walks back into the link text; the click
@@ -4516,7 +4767,13 @@ mod tests {
     #[test]
     fn a_done_task_leaves_the_gap_after_its_box_unstruck() {
         let d = display("- [x] done");
-        let runs = runs_for_display(&d, &[], &gpui::TextStyle::default(), &Palette::default());
+        let runs = runs_for_display(
+            &d,
+            &[],
+            &[],
+            &gpui::TextStyle::default(),
+            &Palette::default(),
+        );
         let gap = d.tasks[0].display.end;
         let mut at = 0;
         let mut struck = Vec::new();

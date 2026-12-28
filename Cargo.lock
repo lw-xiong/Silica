@@ -6250,6 +6250,7 @@ dependencies = [
  "silica-flashcards",
  "silica-formats",
  "silica-git",
+ "silica-highlight",
  "silica-lan-sync",
  "silica-markdown",
  "silica-math",

@@ -36,6 +36,7 @@ silica-text.workspace = true
 silica-spell.workspace = true
 silica-bases.workspace = true
 silica-canvas.workspace = true
+silica-highlight.workspace = true
 silica-pdf.workspace = true
 silica-math.workspace = true
 silica-plugins.workspace = true

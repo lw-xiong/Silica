@@ -293,6 +293,7 @@ impl Editor {
     pub(crate) fn shape(&self, window: &mut Window, line: usize) -> Option<Shaped> {
         let style = self.layout.text_style.as_ref()?;
         let spans = self.highlights.get(line).map(Vec::as_slice).unwrap_or(&[]);
+        let code = self.code_runs.get(line).map(Vec::as_slice).unwrap_or(&[]);
         Some(shape_display(
             window,
             style,
@@ -301,6 +302,7 @@ impl Editor {
             self.layout.wrap_width,
             self.display_for(line),
             spans,
+            code,
             &self.palette,
         ))
     }

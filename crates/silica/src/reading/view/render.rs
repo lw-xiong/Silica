@@ -5,6 +5,54 @@
 
 use super::*;
 
+/// A fenced block's body as one styled run per highlighted token.
+///
+/// `silica-highlight` is a port of Prism, which is what Obsidian highlights
+/// a rendered block with, and it answers flat runs in painting order — a
+/// nested token after the one that holds it — so applying them in sequence
+/// leaves the innermost showing, as nested spans do. A language with no
+/// grammar answers no runs and the block is plain.
+fn code_text(text: &str, language: Option<&str>, t: &Theme) -> AnyElement {
+    let runs = silica_highlight::highlight(text, language);
+    if runs.is_empty() {
+        return SharedString::from(text.to_string()).into_any_element();
+    }
+    let highlights: Vec<(std::ops::Range<usize>, HighlightStyle)> = runs
+        .into_iter()
+        .map(|run| {
+            (
+                run.start..run.end,
+                HighlightStyle {
+                    color: Some(code_colour(run.style.paint, t)),
+                    font_weight: run.style.bold.then_some(FontWeight::BOLD),
+                    font_style: run.style.italic.then_some(FontStyle::Italic),
+                    ..Default::default()
+                },
+            )
+        })
+        .collect();
+    StyledText::new(SharedString::from(text.to_string()))
+        .with_highlights(highlights)
+        .into_any_element()
+}
+
+/// The theme token a highlighted run is painted from.
+fn code_colour(paint: silica_highlight::Paint, t: &Theme) -> Hsla {
+    match paint {
+        silica_highlight::Paint::Normal => t.code_normal,
+        silica_highlight::Paint::Comment => t.code_comment,
+        silica_highlight::Paint::Keyword => t.code_keyword,
+        silica_highlight::Paint::String => t.code_string,
+        silica_highlight::Paint::Function => t.code_function,
+        silica_highlight::Paint::Value => t.code_value,
+        silica_highlight::Paint::Operator => t.code_operator,
+        silica_highlight::Paint::Punctuation => t.code_punctuation,
+        silica_highlight::Paint::Property => t.code_property,
+        silica_highlight::Paint::Tag => t.code_tag,
+        silica_highlight::Paint::Important => t.code_important,
+    }
+}
+
 impl Render for ReadingView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.global::<Theme>().clone();
@@ -300,7 +348,12 @@ impl<'a> Renderer<'a> {
                 .w_full()
                 .bg(t.border)
                 .into_any_element(),
-            RBlock::Code { id, text, copy, .. } => {
+            RBlock::Code {
+                id,
+                language,
+                text,
+                copy,
+            } => {
                 let id = *id;
                 let payload = copy.clone();
                 let on_copy = self.reading_host.map(|h| h.on_copy.clone());
@@ -320,7 +373,7 @@ impl<'a> Renderer<'a> {
                         div().id(("code", id)).overflow_x_scroll().px_3().child(
                             div()
                                 .whitespace_nowrap()
-                                .child(SharedString::from(text.clone())),
+                                .child(code_text(text, language.as_deref(), t)),
                         ),
                     )
                     .child(
