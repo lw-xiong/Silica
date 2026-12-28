@@ -55,6 +55,34 @@ fn token_color(table: &value::Table, token: &str) -> Option<Hsla> {
     }
 }
 
+/// The `--code-*` colours Obsidian's own cascade gives a base theme, in the
+/// order of the fields `Theme`, resolved once per theme.
+fn code_defaults(dark: bool) -> &'static [Hsla; 11] {
+    static DARK: std::sync::OnceLock<[Hsla; 11]> = std::sync::OnceLock::new();
+    static LIGHT: std::sync::OnceLock<[Hsla; 11]> = std::sync::OnceLock::new();
+    let cell = if dark { &DARK } else { &LIGHT };
+    cell.get_or_init(|| {
+        let resolved = base_table(dark).resolve_all();
+        let get = |name: &str| match resolved.get(name) {
+            Some(value::Value::Color(c)) => *c,
+            _ => panic!("the default table has no colour {name}"),
+        };
+        [
+            get("--code-normal"),
+            get("--code-comment"),
+            get("--code-keyword"),
+            get("--code-string"),
+            get("--code-function"),
+            get("--code-value"),
+            get("--code-operator"),
+            get("--code-punctuation"),
+            get("--code-property"),
+            get("--code-tag"),
+            get("--code-important"),
+        ]
+    })
+}
+
 /// Obsidian's interface sizes: the small UI text of tabs, rows and headers,
 /// the smaller text of the status bar, the height of every header row, the
 /// ribbon's width, the icon box, and the sidebar width a new vault gets.
@@ -102,6 +130,19 @@ pub struct Theme {
     pub bg_secondary: Hsla,
     /// Code blocks and inline code (`--background-primary-alt`).
     pub code_bg: Hsla,
+    /// The `--code-*` token colours a syntax-highlighted code block paints
+    /// with, one per [`silica_highlight::Paint`].
+    pub code_normal: Hsla,
+    pub code_comment: Hsla,
+    pub code_keyword: Hsla,
+    pub code_string: Hsla,
+    pub code_function: Hsla,
+    pub code_value: Hsla,
+    pub code_operator: Hsla,
+    pub code_punctuation: Hsla,
+    pub code_property: Hsla,
+    pub code_tag: Hsla,
+    pub code_important: Hsla,
     /// Hovered rows and buttons: a translucent wash (`--background-modifier-hover`).
     pub bg_alt: Hsla,
     /// The active row, dock tab and explorer file: the same wash.
@@ -234,11 +275,23 @@ impl Global for Theme {}
 
 impl Theme {
     pub fn dark() -> Theme {
+        let code = code_defaults(true);
         Theme {
             dark: true,
             bg: rgb(0x1c1c1c).into(),
             bg_secondary: rgb(0x282828).into(),
             code_bg: rgb(0x232323).into(),
+            code_normal: code[0],
+            code_comment: code[1],
+            code_keyword: code[2],
+            code_string: code[3],
+            code_function: code[4],
+            code_value: code[5],
+            code_operator: code[6],
+            code_punctuation: code[7],
+            code_property: code[8],
+            code_tag: code[9],
+            code_important: code[10],
             bg_alt: rgba(0xffffff11).into(),
             bg_active: rgba(0xffffff11).into(),
             border: rgb(0x333333).into(),
@@ -264,11 +317,23 @@ impl Theme {
     }
 
     pub fn light() -> Theme {
+        let code = code_defaults(false);
         Theme {
             dark: false,
             bg: rgb(0xffffff).into(),
             bg_secondary: rgb(0xf6f6f6).into(),
             code_bg: rgb(0xfafafa).into(),
+            code_normal: code[0],
+            code_comment: code[1],
+            code_keyword: code[2],
+            code_string: code[3],
+            code_function: code[4],
+            code_value: code[5],
+            code_operator: code[6],
+            code_punctuation: code[7],
+            code_property: code[8],
+            code_tag: code[9],
+            code_important: code[10],
             bg_alt: rgba(0x00000011).into(),
             bg_active: rgba(0x00000011).into(),
             border: rgb(0xe4e4e4).into(),
@@ -655,6 +720,34 @@ impl Theme {
                 "--checkbox-marker-color" => {
                     if let value::Value::Color(c) = v {
                         self.checkbox_marker = *c;
+                    }
+                }
+                "--code-normal"
+                | "--code-comment"
+                | "--code-keyword"
+                | "--code-string"
+                | "--code-function"
+                | "--code-value"
+                | "--code-operator"
+                | "--code-punctuation"
+                | "--code-property"
+                | "--code-tag"
+                | "--code-important" => {
+                    if let value::Value::Color(c) = v {
+                        let slot = match name.as_str() {
+                            "--code-normal" => &mut self.code_normal,
+                            "--code-comment" => &mut self.code_comment,
+                            "--code-keyword" => &mut self.code_keyword,
+                            "--code-string" => &mut self.code_string,
+                            "--code-function" => &mut self.code_function,
+                            "--code-value" => &mut self.code_value,
+                            "--code-operator" => &mut self.code_operator,
+                            "--code-punctuation" => &mut self.code_punctuation,
+                            "--code-property" => &mut self.code_property,
+                            "--code-tag" => &mut self.code_tag,
+                            _ => &mut self.code_important,
+                        };
+                        *slot = *c;
                     }
                 }
                 "--text-normal" => {
