@@ -64,26 +64,28 @@ pub struct FileResult {
 }
 
 impl FileResult {
-    /// What this file contributes to the result count: one per match line,
-    /// plus one for a name hit, which Obsidian counts but leaves out of the
-    /// number beside the file name. A canvas's card matches count nothing,
-    /// and its row has no number (Obsidian 1.15: a canvas of four matching
-    /// lines and a note of one read "2 results", the second a canvas's name).
+    /// What this file contributes to the result count: one per occurrence in
+    /// the text (`hits`), plus one per name hit, which Obsidian counts in
+    /// the total but leaves out of the number beside the file name. A
+    /// canvas's card matches count nothing, and its row has no number (a
+    /// canvas of four matching lines and a note of one read "2 results", the
+    /// second a canvas's name).
     fn results(&self) -> usize {
-        let lines = if self.text.is_some() {
+        let hits = if self.text.is_some() {
             0
         } else {
-            self.matches.len()
+            self.hits.len()
         };
-        lines + usize::from(!self.name_ranges.is_empty())
+        hits + self.name_ranges.len()
     }
 
-    /// The number beside the file name: its match lines, none for a canvas.
+    /// The number beside the file name: its occurrences in the text, none
+    /// for a canvas and none for a name-only hit.
     fn flair(&self) -> SharedString {
-        if self.text.is_some() {
+        if self.text.is_some() || self.hits.is_empty() {
             SharedString::default()
         } else {
-            self.matches.len().to_string().into()
+            self.hits.len().to_string().into()
         }
     }
 
@@ -2741,7 +2743,14 @@ mod tests {
             snippet: "needle".into(),
             ranges: vec![0..6],
         }];
+        file.hits = vec![0..6];
         assert_eq!(file.results(), 2);
+        assert_eq!(file.flair(), "1");
+        // Two occurrences on one match line read "2" and count twice.
+        file.matches[0].ranges.push(10..16);
+        file.hits.push(10..16);
+        assert_eq!(file.results(), 3);
+        assert_eq!(file.flair(), "2");
     }
 
     #[test]
