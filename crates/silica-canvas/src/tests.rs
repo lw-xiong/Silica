@@ -479,6 +479,17 @@ fn a_straight_edge_runs_between_the_anchors() {
 }
 
 #[test]
+fn edge_preview_leaves_by_the_normal_and_ends_at_the_pointer() {
+    let a = Point::new(0.0, 50.0);
+    let pointer = Point::new(400.0, 300.0);
+    let path = edge_preview(a, Side::Left, pointer);
+    assert_eq!(path.to, pointer);
+    assert_eq!(path.c2, pointer);
+    assert!(path.from.x < a.x, "leaves left along the normal");
+    assert!(path.c1.x < path.from.x, "control point further left");
+}
+
+#[test]
 fn tangents_follow_the_side_normals_at_the_ends() {
     let a = Rect::new(0.0, 0.0, 100.0, 100.0);
     let below_right = Rect::new(300.0, 300.0, 100.0, 100.0);

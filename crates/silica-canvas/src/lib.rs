@@ -532,6 +532,21 @@ pub fn edge_path_points(a: Point, from_side: Side, b: Point, to_side: Side) -> E
     }
 }
 
+/// The curve of an edge being drawn from a card's side to a free pointer:
+/// leaves along the side's normal and ends at the pointer, with no side at
+/// that end to bend it.
+pub fn edge_preview(a: Point, from_side: Side, to: Point) -> EdgePath {
+    let n = side_normal(from_side);
+    let from = Point::new(a.x + n.x * EDGE_INSET, a.y + n.y * EDGE_INSET);
+    let reach = (from.distance(to) * 0.5).clamp(EDGE_REACH.0, EDGE_REACH.1);
+    EdgePath {
+        from,
+        c1: Point::new(from.x + n.x * reach, from.y + n.y * reach),
+        c2: to,
+        to,
+    }
+}
+
 /// The straight stub between a card's edge and the start of the curve,
 /// drawn when that end carries no arrow.
 pub fn edge_stub(anchor: Point, side: Side) -> (Point, Point) {

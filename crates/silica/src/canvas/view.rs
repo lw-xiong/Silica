@@ -32,7 +32,7 @@ use gpui::{
 use render::*;
 use serde_json::{json, Value};
 use silica_canvas::{
-    anchor, arrow_head, edge_ends, edge_path_points, edge_stub, facing_side, hit_edge, hit_handle,
+    anchor, arrow_head, edge_ends, edge_preview, edge_stub, facing_side, hit_edge, hit_handle,
     hit_node, nodes_in, side_normal, snap, visible_nodes, AlignTo, Axis, Color, Handle,
     Point as CPoint, Rect, Scene, Selection, Viewport, ARROW, BORDER_WIDTH, CARD_RADIUS, EDGE_HIT,
     EDGE_TOLERANCE, EDGE_WIDTH, HANDLE, MIN_NODE, NUDGE, NUDGE_LARGE, WHEEL_ZOOM, ZOOM_MAX,
@@ -1673,8 +1673,7 @@ impl CanvasView {
         if let Some(Drag::Connect { from, side, to }) = &self.drag {
             if let Some(n) = self.scene.node(from) {
                 let a = anchor(&Rect::of(n), *side);
-                let to_side = opposite(*side);
-                let path = edge_path_points(a, *side, *to, to_side);
+                let path = edge_preview(a, *side, *to);
                 let color = theme.canvas.card_border;
                 self.stroke_edge(&path, width, color, window);
                 self.paint_end(a, *side, false, width, color, window);
