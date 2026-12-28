@@ -678,8 +678,31 @@ impl SettingsView {
         let compat = state.plugins.compat_count();
         // * Loading the runtimes belongs on this thread, and this tab is where
         //   their result is read.
-        silica_plugins::live::ensure(&state.root, state.vault().config_dir(), &state.plugins);
+        let restricted = state.restricted();
+        silica_plugins::live::ensure(
+            &state.root,
+            state.vault().config_dir(),
+            &state.plugins,
+            restricted,
+        );
         let mut items = vec![
+            item(
+                t("Restricted mode"),
+                &if restricted {
+                    t("Community plugins are turned off on this machine. Exit Restricted mode to run them.")
+                        .to_string()
+                } else {
+                    t("Community plugins are enabled for this vault on this machine.").to_string()
+                },
+                Control::Button(
+                    if restricted {
+                        t("Exit Restricted mode")
+                    } else {
+                        t("Turn on Restricted mode")
+                    }
+                    .into(),
+                ),
+            ),
             item(
                 t("Community plugins"),
                 t("Browse and install community plugins made by the community."),

@@ -53,6 +53,7 @@ mod properties;
 mod quick_capture;
 mod reading;
 mod reminder;
+mod restricted;
 mod search;
 mod settings;
 mod site;

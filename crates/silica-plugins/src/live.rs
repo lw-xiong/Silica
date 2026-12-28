@@ -62,15 +62,20 @@ pub fn register_native(plugin: Box<dyn Plugin>) {
 /// Loads every enabled plugin that can run here, for the vault at `root`.
 /// Does nothing the second time for the same vault; a different vault loads
 /// again, which is what keeps a plugin's runtime off the next vault's.
-pub fn ensure(root: &Path, config_dir: &str, registry: &Registry) {
+pub fn ensure(root: &Path, config_dir: &str, registry: &Registry, restricted: bool) {
     LOADED.with(|loaded| {
         let mut loaded = loaded.borrow_mut();
         // * Reload when the vault changes *or* when the enabled set does. A
         // * settings change does not touch the vault, so keying on the path
         // * alone left a newly enabled plugin unloaded until the next vault
         // * switch — and a disabled one still running, because its host was
-        // * never dropped.
-        let key = load_key(registry);
+        // * never dropped. Restricted mode keys as its own set so turning it
+        // * on drops the hosts and turning it off loads them again.
+        let key = if restricted {
+            vec![("#restricted".to_string(), true)]
+        } else {
+            load_key(registry)
+        };
         if loaded
             .as_ref()
             .is_some_and(|loaded| loaded.root == root && loaded.key == key)
@@ -79,30 +84,35 @@ pub fn ensure(root: &Path, config_dir: &str, registry: &Registry) {
         }
         let plugins = root.join(config_dir).join("plugins");
         // * One file walk serves every plugin instead of each walking alone.
-        let shared_files: Option<Rc<RefCell<Vec<FileEntry>>>> = if registry
-            .records()
-            .iter()
-            .any(|record| record.enabled && record.tier == Tier::Compat)
+        let shared_files: Option<Rc<RefCell<Vec<FileEntry>>>> = if !restricted
+            && registry
+                .records()
+                .iter()
+                .any(|record| record.enabled && record.tier == Tier::Compat)
         {
             Some(Rc::new(RefCell::new(collect_files(root))))
         } else {
             None
         };
-        let hosts = registry
-            .records()
-            .iter()
-            .filter(|record| record.enabled && record.tier == Tier::Compat)
-            .map(|record| {
-                let sf = Rc::clone(shared_files.as_ref().unwrap());
-                PluginHost::load(
-                    root,
-                    &plugins.join(&record.folder),
-                    &record.manifest,
-                    None,
-                    Some(sf),
-                )
-            })
-            .collect();
+        let hosts = if restricted {
+            Vec::new()
+        } else {
+            registry
+                .records()
+                .iter()
+                .filter(|record| record.enabled && record.tier == Tier::Compat)
+                .map(|record| {
+                    let sf = Rc::clone(shared_files.as_ref().unwrap());
+                    PluginHost::load(
+                        root,
+                        &plugins.join(&record.folder),
+                        &record.manifest,
+                        None,
+                        Some(sf),
+                    )
+                })
+                .collect()
+        };
         *loaded = Some(Loaded {
             root: root.to_path_buf(),
             key,

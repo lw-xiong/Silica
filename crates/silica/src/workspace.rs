@@ -933,6 +933,9 @@ pub struct VaultState {
     /// Every installed plugin, classified into what Silica can run —
     /// native, in the compatibility host, or refused with a reason.
     pub plugins: silica_plugins::Registry,
+    /// Restricted mode: whether community plugins may run for this vault on
+    /// this machine. Default on (no answer recorded), kept outside the vault.
+    restricted: std::sync::atomic::AtomicBool,
     pub palette: CommandPaletteConfig,
     /// `types.json`: the type assigned to each property name.
     property_types: RwLock<PropertyTypes>,
@@ -1071,6 +1074,9 @@ impl VaultState {
             index.insert_file(path, text);
         }
         Ok(VaultState {
+            restricted: std::sync::atomic::AtomicBool::new(!crate::restricted::allows_plugins(
+                vault.root(),
+            )),
             root: vault.root().to_path_buf(),
             vault: RwLock::new(vault),
             cache: RwLock::new(cache),
@@ -1158,6 +1164,18 @@ impl VaultState {
         self.community_plugins
             .read()
             .unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Whether Restricted mode is on for this vault: community plugins do
+    /// not run on this machine until it is turned off.
+    pub fn restricted(&self) -> bool {
+        self.restricted.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    /// Records Restricted mode's state in memory; the caller persists it.
+    pub fn set_restricted(&self, on: bool) {
+        self.restricted
+            .store(on, std::sync::atomic::Ordering::Relaxed);
     }
 
     pub fn templates(&self) -> RwLockReadGuard<'_, TemplatesConfig> {
@@ -4182,6 +4200,10 @@ impl Workspace {
                     SettingsEvent::ButtonClicked(label) => {
                         if label == "Check for updates" {
                             this.check_for_updates(window, cx);
+                        } else if label == "Exit Restricted mode" {
+                            this.set_restricted_mode(false, window, cx);
+                        } else if label == "Turn on Restricted mode" {
+                            this.set_restricted_mode(true, window, cx);
                         }
                     }
                 },
@@ -5777,7 +5799,12 @@ impl Workspace {
         //   on this thread: the runtimes are JavaScript, and this is the only
         //   thread they can be made on.
         if let Some(state) = self.state.as_ref() {
-            silica_plugins::live::ensure(&state.root, state.vault().config_dir(), &state.plugins);
+            silica_plugins::live::ensure(
+                &state.root,
+                state.vault().config_dir(),
+                &state.plugins,
+                state.restricted(),
+            );
         }
         silica_plugins::live::hosts(|hosts| {
             for host in hosts {
@@ -10803,6 +10830,37 @@ impl Workspace {
                 let _ = cx;
                 true
             })
+    }
+}
+
+impl Workspace {
+    /// Turns Restricted mode on or off for the open vault, records the answer
+    /// outside the vault, and reloads the plugin hosts accordingly.
+    fn set_restricted_mode(&mut self, on: bool, _window: &mut Window, cx: &mut Context<Self>) {
+        let Some(state) = self.state.clone() else {
+            return;
+        };
+        if let Err(err) = crate::restricted::set_allows_plugins(&state.root, !on) {
+            self.report(format!("Restricted mode: {err}"), cx);
+            return;
+        }
+        state.set_restricted(on);
+        silica_plugins::live::ensure(
+            &state.root,
+            state.vault().config_dir(),
+            &state.plugins,
+            state.restricted(),
+        );
+        self.report(
+            if on {
+                "Restricted mode is on"
+            } else {
+                "Restricted mode is off"
+            },
+            cx,
+        );
+        self.settings.update(cx, |_, cx| cx.notify());
+        cx.notify();
     }
 }
 
