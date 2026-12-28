@@ -10771,7 +10771,8 @@ impl Workspace {
         let Some(text) = state.text_for(&path) else {
             return;
         };
-        let model = reading::build_with(&path, text.as_str(), state.as_ref(), state.build_options());
+        let model =
+            reading::build_with(&path, text.as_str(), state.as_ref(), state.build_options());
         let view = cx.new(|cx| crate::slides::SlidesView::new(path, &model, cx));
         let closed = cx.subscribe_in(&view, window, |this, _, event, window, cx| match event {
             crate::slides::SlidesEvent::Close => this.close_presentation(window, cx),

@@ -371,9 +371,11 @@ impl<'a> Renderer<'a> {
                     .child(
                         // * Code keeps its columns: long lines scroll sideways.
                         div().id(("code", id)).overflow_x_scroll().px_3().child(
-                            div()
-                                .whitespace_nowrap()
-                                .child(code_text(text, language.as_deref(), t)),
+                            div().whitespace_nowrap().child(code_text(
+                                text,
+                                language.as_deref(),
+                                t,
+                            )),
                         ),
                     )
                     .child(

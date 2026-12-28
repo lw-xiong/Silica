@@ -722,17 +722,9 @@ impl Theme {
                         self.checkbox_marker = *c;
                     }
                 }
-                "--code-normal"
-                | "--code-comment"
-                | "--code-keyword"
-                | "--code-string"
-                | "--code-function"
-                | "--code-value"
-                | "--code-operator"
-                | "--code-punctuation"
-                | "--code-property"
-                | "--code-tag"
-                | "--code-important" => {
+                "--code-normal" | "--code-comment" | "--code-keyword" | "--code-string"
+                | "--code-function" | "--code-value" | "--code-operator" | "--code-punctuation"
+                | "--code-property" | "--code-tag" | "--code-important" => {
                     if let value::Value::Color(c) = v {
                         let slot = match name.as_str() {
                             "--code-normal" => &mut self.code_normal,
