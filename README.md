@@ -30,6 +30,8 @@ Markdown dialect, the same `.canvas` and `.base` files — with nothing imported
 converted. The vault folder is the only source of truth. Silica is an independent,
 clean-room implementation and is not affiliated with Obsidian.
 
+**Status:** actively maintained — latest release [v1.0.1](https://github.com/lw-xiong/Silica/releases/latest) (December 2026), with frequent commits and tagged releases.
+
 <p align="center">
   <img src="docs/img/app/workspace.png" alt="Silica workspace" width="760">
 </p>
@@ -334,6 +336,9 @@ Silica is a free, open-source (MIT) native Rust alternative to Obsidian that ope
 
 **Is Silica an Obsidian alternative?**
 Yes. Silica is a free, MIT-licensed, native Rust alternative to Obsidian with direct vault compatibility — a clean-room desktop client that opens Obsidian-format vaults unchanged. It is independent and not affiliated with Obsidian.
+
+**Is Silica actively maintained?**
+Yes — Silica is actively maintained: frequent commits and tagged releases (latest v1.0.1, December 2026). See [Releases](https://github.com/lw-xiong/Silica/releases) for the full history.
 
 **What kind of app is Silica?**
 A native, local-first PKM (personal knowledge management) and note-taking app for Markdown vaults, written in Rust on GPUI — an Obsidian-compatible desktop knowledge base for Linux, Windows and macOS.
