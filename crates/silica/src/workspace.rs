@@ -743,6 +743,7 @@ pub const RUNNABLE: &[&str] = &[
     "app:go-back",
     "app:go-forward",
     "app:reload",
+    "slides:start",
     "audio-recorder:start",
     "audio-recorder:stop",
     "quick-capture:open",
@@ -3529,6 +3530,8 @@ pub struct Workspace {
     copy_results: Entity<CopyResults>,
     pending: Option<PendingOp>,
     modal: Modal,
+    /// The presentation `slides:start` put up, while it is up.
+    slides: Option<Presentation>,
     /// Command ids run this session, most recent first.
     recent_commands: Vec<String>,
     /// The notes' fold records, kept outside the vault; opened for the
@@ -4286,6 +4289,7 @@ impl Workspace {
             copy_results,
             pending: None,
             modal: Modal::None,
+            slides: None,
             recent_commands: Vec::new(),
             fold_store: None,
             left_visible: true,
@@ -6913,6 +6917,7 @@ impl Workspace {
                     self.report("Reload failed: cannot restart", cx);
                 }
             }
+            "slides:start" => self.start_presentation(window, cx),
             "app:open-settings" => self.open_settings(None, window, cx),
             "quick-capture:open" => {
                 let Some(state) = self.state.clone() else {
@@ -10748,6 +10753,58 @@ impl EntityInputHandler for Workspace {
     }
 }
 
+/// A presentation that is up: its view and the subscription that hears it
+/// close.
+pub(crate) struct Presentation {
+    view: Entity<crate::slides::SlidesView>,
+    _closed: Subscription,
+}
+
+impl Workspace {
+    /// `slides:start`: the active note, as the vault has it, cut into slides
+    /// over the whole window. Nothing is written and the leaf's mode is
+    /// left as it was.
+    fn start_presentation(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let (Some(state), Some(path)) = (self.state.clone(), self.current.clone()) else {
+            return;
+        };
+        let Some(text) = state.text_for(&path) else {
+            return;
+        };
+        let model = reading::build_with(&path, text.as_str(), state.as_ref(), state.build_options());
+        let view = cx.new(|cx| crate::slides::SlidesView::new(path, &model, cx));
+        let closed = cx.subscribe_in(&view, window, |this, _, event, window, cx| match event {
+            crate::slides::SlidesEvent::Close => this.close_presentation(window, cx),
+        });
+        window.focus(&view.focus_handle(cx), cx);
+        self.slides = Some(Presentation {
+            view,
+            _closed: closed,
+        });
+        cx.notify();
+    }
+
+    /// Escape, or the close button: the presentation goes and the keyboard
+    /// goes back to the view it was started from, in the mode it was in.
+    fn close_presentation(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.slides.take().is_some() {
+            self.focus_main(window, cx);
+            cx.notify();
+        }
+    }
+
+    /// The presentation, drawn over the whole window while it is up.
+    fn presentation(&self, cx: &App) -> Option<gpui::AnyElement> {
+        self.slides
+            .as_ref()
+            .map(|p| p.view.clone().into_any_element())
+            .filter(|_| {
+                let _ = cx;
+                true
+            })
+    }
+}
+
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.corners = WindowCorners::of(window);
@@ -11130,7 +11187,7 @@ impl Render for Workspace {
         //   child of this div — so the workspace stands its handlers down
         //   instead: without them a hotkey can no longer focus a pane behind
         //   the modal, or swap the modal out from under its own Escape.
-        let hotkeys_live = self.modal == Modal::None;
+        let hotkeys_live = self.modal == Modal::None && self.slides.is_none();
         // * macOS has the desktop's traffic lights instead.
         let controls = (frameless && !mac).then(|| self.render_window_controls(&theme, window));
 
@@ -11177,7 +11234,8 @@ impl Render for Workspace {
             .child(status_bar)
             .children(controls)
             .children(overlay)
-            .children(notices);
+            .children(notices)
+            .children(self.presentation(cx));
         client_frame(content.into_any_element(), &theme, window)
     }
 }

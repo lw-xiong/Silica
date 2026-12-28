@@ -316,6 +316,7 @@ impl Workspace {
             "bases": self.bases.read(cx).state_json(),
             "pdf": self.pdf.read(cx).state_json(cx),
             "video": self.reading.read(cx).video_state_json(),
+            "slides": self.slides.as_ref().map(|p| p.view.read(cx).describe()),
             "embedded_canvases": self.embedded_canvases.borrow().keys().cloned().collect::<Vec<_>>(),
             "status": self.status_text(),
             "status_bar": self.status_bar_text(cx),

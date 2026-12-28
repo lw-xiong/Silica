@@ -56,6 +56,7 @@ mod reminder;
 mod search;
 mod settings;
 mod site;
+mod slides;
 mod suggest;
 mod switcher;
 mod task_dashboard;
@@ -531,6 +532,7 @@ pub fn bind_all_keys(cx: &mut App, registry: &CommandRegistry) {
     workspace::bind_keys(cx, registry);
     text_input::bind_keys(cx);
     graph::bind_keys(cx);
+    slides::bind_keys(cx);
     canvas::view::bind_keys(cx);
     pdf::view::bind_keys(cx);
     explorer::bind_keys(cx);
