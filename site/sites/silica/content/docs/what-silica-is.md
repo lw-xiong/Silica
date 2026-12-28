@@ -1,11 +1,11 @@
 ---
 title: What Silica is
-description: Silica is a native Rust knowledge base that opens Obsidian vaults unchanged. Here is what that means in practice, what it deliberately is not, and who it is for.
+description: Silica is a native Rust alternative to Obsidian that opens Obsidian vaults unchanged. Here is what that means in practice, what it deliberately is not, and who it is for.
 ---
 
 # What Silica is
 
-Silica is a desktop application that opens a folder of Markdown files and lets you read,
+Silica is a native Rust alternative to Obsidian: a desktop application that opens a folder of Markdown files and lets you read,
 search, link and edit them. It is written in Rust, its interface is [GPUI](https://gpui.rs),
 and it is free software under the MIT license.
 

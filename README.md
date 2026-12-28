@@ -23,12 +23,12 @@
   <a href="#documentation">Documentation</a>
 </p>
 
-Silica is a free, open-source (MIT) native desktop knowledge base written in
-Rust on GPUI — an Obsidian-compatible app that opens an Obsidian vault exactly
-as it sits on disk: the same `.obsidian` configuration, the same Markdown
-dialect, the same `.canvas` and `.base` files, with nothing imported or
-converted. The vault folder is the only source of truth. Silica is an
-independent, clean-room implementation and is not affiliated with Obsidian.
+Silica is a free, open-source (MIT) **native Rust alternative to Obsidian with direct
+vault compatibility**: a desktop knowledge base written in Rust on GPUI that opens an
+Obsidian vault exactly as it sits on disk — the same `.obsidian` configuration, the same
+Markdown dialect, the same `.canvas` and `.base` files — with nothing imported or
+converted. The vault folder is the only source of truth. Silica is an independent,
+clean-room implementation and is not affiliated with Obsidian.
 
 <p align="center">
   <img src="docs/img/app/workspace.png" alt="Silica workspace" width="760">
@@ -299,6 +299,22 @@ Register the MCP server as
   file-level sync (git, Syncthing, Dropbox) works because files are all Silica
   needs.
 
+## Silica vs Obsidian
+
+Silica is a native Rust alternative to Obsidian that opens the same vault files. The differences that matter:
+
+| | Silica | Obsidian |
+| --- | --- | --- |
+| Source / license | MIT, open source | Proprietary, closed source |
+| Desktop UI | Native Rust + GPUI | Electron |
+| Vault format | Opens an Obsidian vault unchanged — same `.obsidian`, Markdown, `.canvas`, `.base` | Obsidian's own format |
+| Community plugins | Compatible plugins run in a per-plugin QuickJS host | Full plugin ecosystem |
+| Android | Native companion (`silica-android`) with LAN Direct sync | Obsidian mobile apps; Obsidian Sync is a paid add-on |
+| Local AI / MCP | `silica-mcp` and `silica-llm-mcp` servers; local OpenAI-compatible chat | Via community plugins |
+| Platforms | Linux, Windows, macOS | Linux, Windows, macOS |
+
+Silica is independent and not affiliated with Obsidian.
+
 ## Deliberately different
 
 - Frontmatter links rewrite in place: only the link text changes, never the
@@ -317,7 +333,10 @@ Register the MCP server as
 Silica is a native desktop knowledge base written in Rust on GPUI that opens an existing Obsidian vault unchanged — same folder, same `.obsidian` configuration, same Markdown, `.canvas` and `.base` files — with no import or conversion.
 
 **Is Silica an Obsidian alternative?**
-Yes. Silica is a free, MIT-licensed, clean-room desktop client for Obsidian-format vaults; it is independent and not affiliated with Obsidian.
+Yes. Silica is a free, MIT-licensed, native Rust alternative to Obsidian with direct vault compatibility — a clean-room desktop client that opens Obsidian-format vaults unchanged. It is independent and not affiliated with Obsidian.
+
+**What kind of app is Silica?**
+A native, local-first PKM (personal knowledge management) and note-taking app for Markdown vaults, written in Rust on GPUI — an Obsidian-compatible desktop knowledge base for Linux, Windows and macOS.
 
 **Does Silica work with my existing Obsidian vault?**
 Yes. Point Silica at the vault folder; the folder stays the only source of truth. Keep a backup — reading is well covered, editing is newer code.
