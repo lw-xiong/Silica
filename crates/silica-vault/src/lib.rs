@@ -1179,7 +1179,13 @@ impl Vault {
         };
         // * A byte order mark is not JSON. Windows editors leave one, and a
         // * file carrying one is otherwise perfectly readable.
-        serde_json::from_str(text.strip_prefix('\u{feff}').unwrap_or(&text))
+        let body = text.strip_prefix('\u{feff}').unwrap_or(&text);
+        // * An empty file (a crash or a tool left it behind) says nothing:
+        // * it reads as the missing file it amounts to, not as bad JSON.
+        if body.trim().is_empty() {
+            return Ok(None);
+        }
+        serde_json::from_str(body)
             .map(Some)
             .map_err(|source| VaultError::Json { path, source })
     }
@@ -1249,33 +1255,40 @@ impl Vault {
             Ok(text) => {
                 let bom = text.starts_with('\u{feff}');
                 let body = text.strip_prefix('\u{feff}').unwrap_or(&text);
-                match serde_json::from_str::<serde_json::Value>(body) {
-                    Ok(old) => {
-                        let new = if merge {
-                            merge_config(old.clone(), fresh)
-                        } else {
-                            fresh
-                        };
-                        // * A value that says what the file already says is
-                        //   not a change, and the file is not Silica's to
-                        //   rewrite: one indented with tabs or four spaces,
-                        //   ending in a newline, with CRLF endings, a number
-                        //   spelled `2.50` or an escaped `\/` would otherwise
-                        //   be reformatted by a write that changed nothing.
-                        //   Objects compare without regard to key order;
-                        //   nothing Silica writes reorders a map on purpose.
-                        if new == old {
-                            return Ok(());
+                // * An empty file says nothing (a crash or a tool left it
+                // * behind): the write that follows gives it its first
+                // * content rather than meeting it as unparseable JSON.
+                if body.trim().is_empty() {
+                    (bom, fresh)
+                } else {
+                    match serde_json::from_str::<serde_json::Value>(body) {
+                        Ok(old) => {
+                            let new = if merge {
+                                merge_config(old.clone(), fresh)
+                            } else {
+                                fresh
+                            };
+                            // * A value that says what the file already says is
+                            //   not a change, and the file is not Silica's to
+                            //   rewrite: one indented with tabs or four spaces,
+                            //   ending in a newline, with CRLF endings, a number
+                            //   spelled `2.50` or an escaped `\/` would otherwise
+                            //   be reformatted by a write that changed nothing.
+                            //   Objects compare without regard to key order;
+                            //   nothing Silica writes reorders a map on purpose.
+                            if new == old {
+                                return Ok(());
+                            }
+                            (bom, new)
                         }
-                        (bom, new)
+                        // ! A file nobody can parse is a file nobody may
+                        // ! overwrite. Reading it gave defaults, so writing it
+                        // ! would put those defaults on disk in place of
+                        // ! everything the user had -- the one thing the vault
+                        // ! being the source of truth forbids. The bytes stay as
+                        // ! they are and the caller is told which file it was.
+                        Err(_) => return Err(VaultError::Unparseable(path)),
                     }
-                    // ! A file nobody can parse is a file nobody may
-                    // ! overwrite. Reading it gave defaults, so writing it
-                    // ! would put those defaults on disk in place of
-                    // ! everything the user had -- the one thing the vault
-                    // ! being the source of truth forbids. The bytes stay as
-                    // ! they are and the caller is told which file it was.
-                    Err(_) => return Err(VaultError::Unparseable(path)),
                 }
             }
             // ! Only a file that is *not there* may be created. A permission
@@ -2068,6 +2081,40 @@ mod tests {
         let err = vault.replace_config("types.json", &types).unwrap_err();
         assert!(matches!(err, VaultError::Unparseable(_)), "{err:?}");
         assert_eq!(fs::read_to_string(&path).unwrap(), broken, "bytes changed");
+    }
+
+    /// A config file left empty (a crash or a tool) reads as the missing
+    /// file it amounts to, and the next write gives it its content — where
+    /// before an empty `app.json` was refused as unparseable JSON.
+    #[test]
+    fn an_empty_config_file_reads_as_missing_and_takes_a_write() {
+        let dir = sample_vault();
+        let path = dir.path().join(".obsidian/app.json");
+        fs::write(&path, "").unwrap();
+        let vault = Vault::open(dir.path()).unwrap();
+        assert!(vault
+            .read_config::<serde_json::Value>("app.json")
+            .unwrap()
+            .is_none());
+        vault
+            .write_config("app.json", &serde_json::json!({"vimMode": true}))
+            .unwrap();
+        let written = fs::read_to_string(&path).unwrap();
+        assert!(written.contains("\"vimMode\": true"), "{written}");
+
+        // A byte order mark on an otherwise empty file is kept.
+        fs::write(&path, "\u{feff}  \n").unwrap();
+        let vault = Vault::open(dir.path()).unwrap();
+        assert!(vault
+            .read_config::<serde_json::Value>("app.json")
+            .unwrap()
+            .is_none());
+        vault
+            .write_config("app.json", &serde_json::json!({"vimMode": false}))
+            .unwrap();
+        let written = fs::read_to_string(&path).unwrap();
+        assert!(written.starts_with('\u{feff}'), "{written:?}");
+        assert!(written.contains("\"vimMode\": false"), "{written}");
     }
 
     /// A file that is valid JSON but not the shape the type expects is a
