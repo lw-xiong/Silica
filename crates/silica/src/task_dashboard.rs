@@ -49,7 +49,7 @@ pub fn open(
     workspace: WeakEntity<Workspace>,
     main: AnyWindowHandle,
     cx: &mut App,
-) -> anyhow::Result<WindowHandle<TaskDashboardWindow>> {
+) -> gpui::Task<anyhow::Result<WindowHandle<TaskDashboardWindow>>> {
     let (w, h) = WINDOW_SIZE;
     // * Centred over the main window rather than on the display: the
     //   dashboard is a side glance at the vault, not a window on another

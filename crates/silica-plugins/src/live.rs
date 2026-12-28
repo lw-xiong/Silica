@@ -275,13 +275,13 @@ module.exports = Counter;
 
         // * Start with nothing enabled.
         let registry = Registry::scan(&vault);
-        ensure(&root, vault.config_dir(), &registry);
+        ensure(&root, vault.config_dir(), &registry, false);
         assert_eq!(hosts(|hosts| hosts.len()), 0, "nothing enabled yet");
 
         // * Enabling it in the same session must load it.
         fs::write(&enabled_path, r#"["counter"]"#).expect("enable it");
         let registry = Registry::scan(&vault);
-        ensure(&root, vault.config_dir(), &registry);
+        ensure(&root, vault.config_dir(), &registry, false);
         assert_eq!(
             hosts(|hosts| hosts.iter().map(|h| h.id()).collect::<Vec<_>>()),
             ["counter"],
@@ -291,7 +291,7 @@ module.exports = Counter;
         // * And disabling it must drop the host, not merely hide it.
         fs::write(&enabled_path, r#"[]"#).expect("disable it");
         let registry = Registry::scan(&vault);
-        ensure(&root, vault.config_dir(), &registry);
+        ensure(&root, vault.config_dir(), &registry, false);
         assert_eq!(
             hosts(|hosts| hosts.len()),
             0,
@@ -301,7 +301,7 @@ module.exports = Counter;
         // * Re-enabling works again, so the drop above left nothing broken.
         fs::write(&enabled_path, r#"["counter"]"#).expect("enable it again");
         let registry = Registry::scan(&vault);
-        ensure(&root, vault.config_dir(), &registry);
+        ensure(&root, vault.config_dir(), &registry, false);
         assert_eq!(hosts(|hosts| hosts.len()), 1, "re-enabling works");
         forget();
     }
@@ -345,7 +345,7 @@ module.exports = Counter;
         let registry = Registry::scan(&vault);
 
         forget();
-        ensure(&root, vault.config_dir(), &registry);
+        ensure(&root, vault.config_dir(), &registry, false);
 
         let ids: Vec<String> = hosts(|hosts| hosts.iter().map(|host| host.id()).collect());
         assert_eq!(ids, ["counter"]);
@@ -397,7 +397,7 @@ module.exports = Counter;
         };
         assert!(run("silica:open-settings", None, &ctx).is_none());
         // * A second ask for the same vault keeps the same runtime.
-        ensure(&root, vault.config_dir(), &registry);
+        ensure(&root, vault.config_dir(), &registry, false);
         hosts(|hosts| assert_eq!(hosts.len(), 1));
         forget();
         hosts(|hosts| assert!(hosts.is_empty()));
@@ -479,7 +479,7 @@ module.exports = W;
         let vault = silica_vault::Vault::open(&root).expect("vault");
         let registry = Registry::scan(&vault);
         forget();
-        ensure(&root, vault.config_dir(), &registry);
+        ensure(&root, vault.config_dir(), &registry, false);
 
         let open = "Note.md".to_string();
         let ctx = PluginContext {

@@ -15,7 +15,7 @@ use crate::workspace::VaultState;
 use gpui::{
     actions, canvas, div, fill, point, prelude::*, px, size, App, Bounds, Context, DispatchPhase,
     Entity, EventEmitter, FocusHandle, Focusable, HitboxBehavior, Hsla, KeyBinding, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, PathBuilder, Pixels, Point, ScrollWheelEvent,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, PathBuilder, Pixels, Point, ScrollEvent,
     ShapedLine, SharedString, Subscription, Task, TextAlign, Window,
 };
 use serde_json::{json, Map, Value};
@@ -1008,7 +1008,7 @@ impl GraphView {
         cx.notify();
     }
 
-    fn scroll(&mut self, event: &ScrollWheelEvent, line_height: Pixels, cx: &mut Context<Self>) {
+    fn scroll(&mut self, event: &ScrollEvent, line_height: Pixels, cx: &mut Context<Self>) {
         let delta = event.delta.pixel_delta(line_height);
         self.zoom_at(wheel_zoom_factor(f32::from(delta.y)), event.position, cx);
     }

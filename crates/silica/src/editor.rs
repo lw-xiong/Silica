@@ -42,9 +42,9 @@ use gpui::{
     ElementInputHandler, Entity, EntityInputHandler, EventEmitter, FocusHandle, Focusable, Font,
     FontStyle, FontWeight, GlobalElementId, Hitbox, HitboxBehavior, Hsla, InspectorElementId,
     KeyBinding, KeyDownEvent, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
-    PaintQuad, PathBuilder, Pixels, Point, ScrollWheelEvent, SharedString, StrikethroughStyle,
-    Style, Subscription, Task, TextAlign, TextRun, TextStyle, UTF16Selection, UnderlineStyle,
-    WeakEntity, Window, WrappedLine,
+    PaintQuad, PathBuilder, Pixels, Point, ScrollEvent, SharedString, StrikethroughStyle, Style,
+    Subscription, Task, TextAlign, TextRun, TextStyle, UTF16Selection, UnderlineStyle, WeakEntity,
+    Window, WrappedLine,
 };
 use silica_formats::config::PropertyTypes;
 use silica_formats::properties::{self as props, PropertiesInDocument};
@@ -3635,14 +3635,6 @@ struct Prepaint {
     prepaint_ms: f64,
 }
 
-impl IntoElement for EditorElement {
-    type Element = Self;
-
-    fn into_element(self) -> Self::Element {
-        self
-    }
-}
-
 impl Element for EditorElement {
     type RequestLayoutState = ();
     type PrepaintState = Prepaint;
@@ -4532,7 +4524,7 @@ impl Element for EditorElement {
         });
         let editor = self.editor.clone();
         let hitbox = prepaint.hitbox.clone();
-        window.on_mouse_event(move |event: &ScrollWheelEvent, phase, window, cx| {
+        window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
             // * `should_handle_scroll` rather than `is_hovered`: a wheel event
             //   is not an interaction with what is directly under the pointer.
             if phase == DispatchPhase::Bubble && hitbox.should_handle_scroll(window) {

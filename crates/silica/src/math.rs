@@ -27,8 +27,8 @@ use std::ops::Range;
 
 use gpui::{
     fill, point, px, rgb, size, AnyElement, App, Bounds, Corners, Element, ElementId, Font,
-    GlobalElementId, Hsla, InspectorElementId, IntoElement, LayoutId, PathBuilder, Pixels, Point,
-    Style, TextLayout, TextSystem, Window,
+    GlobalElementId, Hsla, InspectorElementId, LayoutId, PathBuilder, Pixels, Point, Style,
+    TextLayout, TextSystem, Window,
 };
 use silica_math::{Face, Formula, Item, PathCommand, Rgba, STROKE_WIDTH};
 
@@ -295,7 +295,14 @@ fn paint_glyph(
             px(glyph.height as f32 / scale),
         ),
     );
-    let _ = window.paint_image(bounds, Corners::default(), glyph.image.clone(), 0, false);
+    let _ = window.paint_image(
+        bounds,
+        bounds,
+        Corners::default(),
+        glyph.image.clone(),
+        0,
+        false,
+    );
 }
 
 // * Inline placeholders
@@ -384,14 +391,6 @@ pub struct FormulaElement {
 impl FormulaElement {
     pub fn new(formula: Arc<Formula>, em: Pixels, color: Hsla) -> Self {
         FormulaElement { formula, em, color }
-    }
-}
-
-impl IntoElement for FormulaElement {
-    type Element = FormulaElement;
-
-    fn into_element(self) -> FormulaElement {
-        self
     }
 }
 
@@ -486,14 +485,6 @@ impl Overlay {
             em,
             color,
         }
-    }
-}
-
-impl IntoElement for Overlay {
-    type Element = Overlay;
-
-    fn into_element(self) -> Overlay {
-        self
     }
 }
 

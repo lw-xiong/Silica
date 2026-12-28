@@ -315,15 +315,12 @@ impl Render for GraphView {
                             }
                         });
                         let e = paint_entity.clone();
-                        window.on_mouse_event(
-                            move |event: &ScrollWheelEvent, phase, window, cx| {
-                                if phase == DispatchPhase::Bubble
-                                    && hitbox.should_handle_scroll(window)
-                                {
-                                    e.update(cx, |v, cx| v.scroll(event, line_height, cx));
-                                }
-                            },
-                        );
+                        window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
+                            if phase == DispatchPhase::Bubble && hitbox.should_handle_scroll(window)
+                            {
+                                e.update(cx, |v, cx| v.scroll(event, line_height, cx));
+                            }
+                        });
                     },
                 )
                 .size_full(),

@@ -27,7 +27,7 @@ use gpui::{
     Bounds, ClipboardItem, Context, Corners, CursorStyle, DispatchPhase, Edges, Entity,
     EventEmitter, FocusHandle, Focusable, HitboxBehavior, Hsla, KeyBinding, KeyDownEvent,
     KeyUpEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PathBuilder, PinchEvent,
-    Pixels, Render, ScrollWheelEvent, SharedString, Subscription, TextAlign, Window,
+    Pixels, Render, ScrollEvent, SharedString, Subscription, TextAlign, Window,
 };
 use render::*;
 use serde_json::{json, Value};
@@ -1385,7 +1385,7 @@ impl CanvasView {
         cx.notify();
     }
 
-    fn scroll(&mut self, event: &ScrollWheelEvent, line_height: Pixels, cx: &mut Context<Self>) {
+    fn scroll(&mut self, event: &ScrollEvent, line_height: Pixels, cx: &mut Context<Self>) {
         let delta = event.delta.pixel_delta(line_height);
         let (mut dx, mut dy) = (f64::from(f32::from(delta.x)), f64::from(f32::from(delta.y)));
         if event.modifiers.control {

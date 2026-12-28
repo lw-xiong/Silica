@@ -149,7 +149,7 @@ pub(crate) struct Renderer<'a> {
     /// Where a canvas embed asks for its element; `None` where nothing can
     /// answer, so Live Preview's widget keeps the card.
     on_canvas: Option<CanvasHandler>,
-    text_system: Arc<WindowTextSystem>,
+    text_system: Rc<WindowTextSystem>,
     /// Inner width of a top-level block, in pixels.
     available: f32,
     /// The reading view's current selection, for highlighting selected text.
@@ -160,7 +160,7 @@ impl<'a> Renderer<'a> {
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn new(
         theme: &'a Theme,
-        text_system: Arc<WindowTextSystem>,
+        text_system: Rc<WindowTextSystem>,
         available: f32,
         toggled: &'a HashSet<usize>,
         property_types: &'a PropertyTypes,

@@ -2163,7 +2163,7 @@ pub(crate) mod tests {
     use super::*;
 
     fn stroke(s: &str) -> Keystroke {
-        Keystroke::parse(s).unwrap()
+        Keystroke::parse_with_os(s, gpui::OperatingSystem::Linux).unwrap()
     }
 
     /// The primary modifier is `Mod` on every platform: Ctrl on Linux and

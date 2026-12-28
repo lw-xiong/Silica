@@ -38,7 +38,7 @@ pub fn open(
     state: Arc<VaultState>,
     main: gpui::AnyWindowHandle,
     cx: &mut App,
-) -> anyhow::Result<WindowHandle<QuickCaptureWindow>> {
+) -> gpui::Task<anyhow::Result<WindowHandle<QuickCaptureWindow>>> {
     let (w, h) = WINDOW_SIZE;
     // * The main window's own bounds, falling back to the display's centre
     //   when it has none (it was closed between the command and the open).

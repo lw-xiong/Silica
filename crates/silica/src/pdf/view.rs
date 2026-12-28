@@ -53,8 +53,8 @@ use gpui::{
     actions, anchored, canvas, deferred, div, img, point, prelude::*, px, Anchor, AnyElement, App,
     Bounds, BoxShadow, ClickEvent, ClipboardItem, Context, Entity, EventEmitter, FocusHandle,
     Focusable, Hsla, KeyBinding, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
-    ObjectFit, Pixels, Point, Render, ScrollHandle, ScrollWheelEvent, SharedString, Size,
-    Subscription, Task, Window,
+    ObjectFit, Pixels, Point, Render, ScrollEvent, ScrollHandle, SharedString, Size, Subscription,
+    Task, Window,
 };
 use serde_json::{json, Value};
 use silica_pdf::{OutlineItem, PageSize, PdfGlyph};
@@ -1184,7 +1184,7 @@ impl PdfView {
     /// The wheel over the pages: scrolls, or under Ctrl zooms about the
     /// pointer one step per [`WHEEL_STEP`] pixels (observed: 100 px of wheel
     /// is three steps, about the pointer).
-    fn wheel(&mut self, event: &ScrollWheelEvent, window: &mut Window, cx: &mut Context<Self>) {
+    fn wheel(&mut self, event: &ScrollEvent, window: &mut Window, cx: &mut Context<Self>) {
         let delta = event.delta.pixel_delta(window.line_height());
         let (mut dx, mut dy) = (f32::from(delta.x), f32::from(delta.y));
         if event.modifiers.control || event.modifiers.platform {
@@ -1786,6 +1786,7 @@ impl PdfView {
                     .rounded(px(5.))
                     .when(missed, |d| {
                         d.shadow(vec![BoxShadow {
+                            inset: false,
                             color: miss_ring,
                             offset: point(px(0.), px(0.)),
                             blur_radius: px(0.),
@@ -1987,6 +1988,7 @@ impl PdfView {
                     .h(px(h))
                     .bg(gpui::white())
                     .shadow(vec![BoxShadow {
+                        inset: false,
                         color: ring,
                         offset: point(px(0.), px(0.)),
                         blur_radius: px(0.),
@@ -2141,7 +2143,7 @@ impl PdfView {
             .h_full()
             .overflow_hidden()
             .bg(theme.bg)
-            .on_scroll_wheel(cx.listener(|this, event, window, cx| this.wheel(event, window, cx)))
+            .on_scroll(cx.listener(|this, event, window, cx| this.wheel(event, window, cx)))
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, event, window, cx| this.selection_down(event, window, cx)),
@@ -2181,6 +2183,7 @@ impl PdfView {
         };
         let shadow = if theme.dark {
             vec![BoxShadow {
+                inset: false,
                 color: theme.border,
                 offset: point(px(0.), px(0.)),
                 blur_radius: px(0.),
@@ -2189,12 +2192,14 @@ impl PdfView {
         } else {
             vec![
                 BoxShadow {
+                    inset: false,
                     color: gpui::rgba(0x0000000d).into(),
                     offset: point(px(0.), px(0.)),
                     blur_radius: px(0.),
                     spread_radius: px(1.),
                 },
                 BoxShadow {
+                    inset: false,
                     color: gpui::rgba(0x0000001a).into(),
                     offset: point(px(0.), px(2.)),
                     blur_radius: px(8.),

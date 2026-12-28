@@ -164,7 +164,7 @@ impl VaultManager {
         workspace: WeakEntity<Workspace>,
         main: AnyWindowHandle,
         cx: &mut App,
-    ) -> anyhow::Result<WindowHandle<VaultManager>> {
+    ) -> gpui::Task<anyhow::Result<WindowHandle<VaultManager>>> {
         let (w, h) = WINDOW_SIZE;
         let bounds = Bounds::centered(None, size(px(w), px(h)), cx);
         cx.open_window(

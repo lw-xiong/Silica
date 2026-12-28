@@ -20,7 +20,7 @@ pub fn open(
     state: std::sync::Arc<VaultState>,
     _main: AnyWindowHandle,
     cx: &mut App,
-) -> anyhow::Result<WindowHandle<PopoutWindow>> {
+) -> gpui::Task<anyhow::Result<WindowHandle<PopoutWindow>>> {
     let (w, h) = WINDOW_SIZE;
     let bounds = Bounds::centered(None, size(px(w), px(h)), cx);
     cx.open_window(

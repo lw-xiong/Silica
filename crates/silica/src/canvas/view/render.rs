@@ -99,14 +99,11 @@ impl Render for CanvasView {
                         });
                         let e = paint_entity.clone();
                         let hb = hitbox.clone();
-                        window.on_mouse_event(
-                            move |event: &ScrollWheelEvent, phase, window, cx| {
-                                if phase == DispatchPhase::Bubble && hb.should_handle_scroll(window)
-                                {
-                                    e.update(cx, |v, cx| v.scroll(event, line_height, cx));
-                                }
-                            },
-                        );
+                        window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
+                            if phase == DispatchPhase::Bubble && hb.should_handle_scroll(window) {
+                                e.update(cx, |v, cx| v.scroll(event, line_height, cx));
+                            }
+                        });
                         let e = paint_entity.clone();
                         let hb = hitbox.clone();
                         window.on_mouse_event(move |event: &PinchEvent, phase, window, cx| {

@@ -875,14 +875,29 @@ pub const RUNNABLE: &[&str] = &[
 /// reading view's scrolling keys in its own; call once at startup with the
 /// registry that has `hotkeys.json` applied.
 pub fn bind_keys(cx: &mut App, registry: &CommandRegistry) {
-    let ctx = Some("Workspace");
+    // * gpui 0.3.0's `KeyBinding::new` takes a `&'static str`; a binding
+    //   built at run time goes through `KeyBinding::load`, which parses
+    //   against the host OS.
+    let ctx = std::rc::Rc::new(
+        gpui::KeyBindingContextPredicate::parse("Workspace").expect("a valid context"),
+    );
+    let app: &App = cx;
     let bindings: Vec<KeyBinding> = RUNNABLE
         .iter()
         .filter_map(|id| registry.get(id))
         .flat_map(|c| {
-            c.hotkeys.iter().filter_map(|h| {
+            let ctx = ctx.clone();
+            c.hotkeys.iter().filter_map(move |h| {
                 let keys = keystroke(h)?;
-                Some(KeyBinding::new(&keys, RunCommand { id: c.id.clone() }, ctx))
+                KeyBinding::load(
+                    &keys,
+                    Box::new(RunCommand { id: c.id.clone() }),
+                    Some(ctx.clone()),
+                    false,
+                    None,
+                    app,
+                )
+                .ok()
             })
         })
         .collect();
@@ -3466,6 +3481,7 @@ fn client_frame(
                         .when(!tiling.right, |d| d.border_r_1())
                         .when(!tiling.is_tiled(), |d| {
                             d.shadow(vec![BoxShadow {
+                                inset: false,
                                 color: shadow,
                                 blur_radius: FRAME_SHADOW_BLUR,
                                 spread_radius: px(0.),
@@ -6959,10 +6975,23 @@ impl Workspace {
                         return;
                     }
                 }
-                match crate::quick_capture::open(state, window.window_handle(), cx) {
-                    Ok(handle) => self.capture_window = Some(handle),
-                    Err(err) => self.report(format!("Quick Capture: {err}"), cx),
-                }
+                let task = crate::quick_capture::open(state, window.window_handle(), cx);
+                cx.spawn(async move |this, cx| match task.await {
+                    Ok(handle) => {
+                        this.update(cx, |this, cx| {
+                            this.capture_window = Some(handle);
+                            cx.notify();
+                        })
+                        .ok();
+                    }
+                    Err(err) => {
+                        this.update(cx, |this, cx| {
+                            this.report(format!("Quick Capture: {err}"), cx)
+                        })
+                        .ok();
+                    }
+                })
+                .detach();
             }
             "task-dashboard:open" => {
                 let Some(state) = self.state.clone() else {
@@ -6978,10 +7007,24 @@ impl Workspace {
                     }
                 }
                 let workspace = cx.entity().downgrade();
-                match crate::task_dashboard::open(state, workspace, window.window_handle(), cx) {
-                    Ok(handle) => self.dashboard_window = Some(handle),
-                    Err(err) => self.report(format!("Task Dashboard: {err}"), cx),
-                }
+                let task =
+                    crate::task_dashboard::open(state, workspace, window.window_handle(), cx);
+                cx.spawn(async move |this, cx| match task.await {
+                    Ok(handle) => {
+                        this.update(cx, |this, cx| {
+                            this.dashboard_window = Some(handle);
+                            cx.notify();
+                        })
+                        .ok();
+                    }
+                    Err(err) => {
+                        this.update(cx, |this, cx| {
+                            this.report(format!("Task Dashboard: {err}"), cx)
+                        })
+                        .ok();
+                    }
+                })
+                .detach();
             }
             // * Obsidian's window zoom hotkeys are the Electron zoom, which
             //   is a font-size scale: the same steps the font-size commands
@@ -7211,7 +7254,7 @@ impl Workspace {
                     cx.open_window(options, |window, cx| {
                         cx.new(|cx| Workspace::new(Some(root), window, cx))
                     })
-                    .ok();
+                    .detach();
                 }
             }
             "silica:vault-doctor" => {
@@ -7301,7 +7344,7 @@ impl Workspace {
                         ws.update(cx, |ws, cx| ws.open_file(current, None, cx));
                         ws
                     })
-                    .ok();
+                    .detach();
                     // * The tab has moved: drop it here, like Obsidian
                     //   does when "Move to new window" succeeds.
                     self.close_tab(self.active_tab, cx);
@@ -7320,7 +7363,7 @@ impl Workspace {
                         ws.update(cx, |ws, cx| ws.open_file(current, None, cx));
                         ws
                     })
-                    .ok();
+                    .detach();
                 }
             }
             "workspace:close-others" => self.close_other_tabs(cx),
@@ -7583,10 +7626,23 @@ impl Workspace {
             }
         }
         let main = window.window_handle();
-        match VaultManager::open(cx.weak_entity(), main, cx) {
-            Ok(handle) => self.vault_window = Some(handle),
-            Err(err) => self.report(format!("Could not open the vault manager: {err}"), cx),
-        }
+        let task = VaultManager::open(cx.weak_entity(), main, cx);
+        cx.spawn(async move |this, cx| match task.await {
+            Ok(handle) => {
+                this.update(cx, |this, cx| {
+                    this.vault_window = Some(handle);
+                    cx.notify();
+                })
+                .ok();
+            }
+            Err(err) => {
+                this.update(cx, |this, cx| {
+                    this.report(format!("Could not open the vault manager: {err}"), cx)
+                })
+                .ok();
+            }
+        })
+        .detach();
         cx.notify();
     }
 
@@ -7896,10 +7952,23 @@ impl Workspace {
             }
         }
         let main = window.window_handle();
-        match HelpWindow::open(cx.weak_entity(), main, cx) {
-            Ok(handle) => self.help_window = Some(handle),
-            Err(err) => self.report(format!("Could not open the Help window: {err}"), cx),
-        }
+        let task = HelpWindow::open(cx.weak_entity(), main, cx);
+        cx.spawn(async move |this, cx| match task.await {
+            Ok(handle) => {
+                this.update(cx, |this, cx| {
+                    this.help_window = Some(handle);
+                    cx.notify();
+                })
+                .ok();
+            }
+            Err(err) => {
+                this.update(cx, |this, cx| {
+                    this.report(format!("Could not open the Help window: {err}"), cx)
+                })
+                .ok();
+            }
+        })
+        .detach();
     }
 
     /// Open `path` in a popout window, bringing it forward if it is already open.
@@ -7917,12 +7986,24 @@ impl Workspace {
             self.popout_windows.remove(path);
         }
         let main = window.window_handle();
-        match crate::popout::open(cx.weak_entity(), path.to_string(), state, main, cx) {
+        let path = path.to_string();
+        let task = crate::popout::open(cx.weak_entity(), path.clone(), state, main, cx);
+        cx.spawn(async move |this, cx| match task.await {
             Ok(handle) => {
-                self.popout_windows.insert(path.to_string(), handle);
+                this.update(cx, |this, cx| {
+                    this.popout_windows.insert(path, handle);
+                    cx.notify();
+                })
+                .ok();
             }
-            Err(err) => self.report(format!("Could not open popout window: {err}"), cx),
-        }
+            Err(err) => {
+                this.update(cx, |this, cx| {
+                    this.report(format!("Could not open popout window: {err}"), cx)
+                })
+                .ok();
+            }
+        })
+        .detach();
     }
 
     /// "Open sandbox vault": a fresh folder under the temporary directory

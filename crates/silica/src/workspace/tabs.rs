@@ -5,6 +5,7 @@
 //! module-size finding.
 
 use super::*;
+use crate::a11y::Accessible;
 
 impl Workspace {
     /// Copies the active tab's live fields into its slot.
@@ -1079,12 +1080,12 @@ impl Workspace {
         } else {
             "app:toggle-right-sidebar"
         };
-        let _ = visible;
         icon_button(
             if left { "toggle-left" } else { "toggle-right" },
             if left { "panel-left" } else { "panel-right" },
             theme,
         )
+        .a11y_toggle_button(crate::a11y::sidebar_toggle_name(left), visible)
         .on_click(cx.listener(move |this, _, window, cx| this.run_command(command, window, cx)))
     }
 
@@ -1727,13 +1728,14 @@ impl Workspace {
                         //   what the hover wash paints.
                         div()
                             .id(("tab", ix))
+                            .a11y_tab(title.clone(), (ix + 1, tabs.len()), active)
                             .group("tab")
                             .flex()
                             .flex_row()
                             .h(px(34.))
                             .w(px(200.))
                             .min_w(px(60.))
-                            .flex_shrink()
+                            .flex_shrink(1.)
                             .pt(px(1.))
                             .px(px(4.))
                             .pb(px(4.))

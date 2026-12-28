@@ -17,7 +17,7 @@ use crate::workspace::{context_names, ViewMode, Workspace};
 use gpui::{
     point, prelude::*, px, size, AnyWindowHandle, App, AsyncApp, Keystroke, Modifiers, MouseButton,
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, PlatformInput, Point, ScrollDelta,
-    ScrollWheelEvent, TouchPhase, Window, WindowHandle,
+    ScrollEvent, ScrollSource, TouchPhase, Window, WindowHandle,
 };
 use serde_json::{json, Value};
 use silica_control::net::{UnixListener, UnixStream};
@@ -401,12 +401,15 @@ fn handle(
         }
         "keys" => {
             let names = request.str_list("keys")?;
-            let strokes = names
-                .iter()
-                .map(|name| Keystroke::parse(name).map_err(|error| error.to_string()))
-                .collect::<Result<Vec<_>, String>>()?;
             let win = input_window(ctl, request.opt_str("window"))?;
             ctl.window_at(win, |window, cx| {
+                let os = cx.platform_info().os;
+                let strokes = names
+                    .iter()
+                    .map(|name| {
+                        Keystroke::parse_with_os(name, os).map_err(|error| error.to_string())
+                    })
+                    .collect::<Result<Vec<_>, String>>()?;
                 let handled = strokes
                     .into_iter()
                     .map(|stroke| window.dispatch_keystroke(stroke, cx))
@@ -550,11 +553,12 @@ fn handle(
             let modifiers = modifiers(request)?;
             ctl.window(|window, cx| {
                 window.dispatch_event(
-                    PlatformInput::ScrollWheel(ScrollWheelEvent {
+                    PlatformInput::Scroll(ScrollEvent {
                         position,
                         delta,
                         modifiers,
                         touch_phase: TouchPhase::Moved,
+                        source: ScrollSource::Pointer,
                     }),
                     cx,
                 );
