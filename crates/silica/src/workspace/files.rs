@@ -176,10 +176,43 @@ impl Workspace {
                 self.open_file(path.clone(), None, cx);
                 let mode = self.editing_mode();
                 self.set_mode(mode, window, cx);
-                self.start_rename(&path, window, cx);
+                let titled = self.current.as_deref() == Some(path.as_str())
+                    && self.enter_view_title(&path, window, cx);
+                if !titled {
+                    self.start_rename(&path, window, cx);
+                }
             }
             Err(err) => self.report(err, cx),
         }
+    }
+
+    /// Opens the view-header title on `path` with its text selected and the
+    /// keyboard in it: what a new note gets in place of the rename prompt.
+    /// Says whether there was a title to open: none with `showViewHeader`
+    /// off or over a leaf that holds no file.
+    pub(crate) fn enter_view_title(
+        &mut self,
+        path: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if !self.show_view_header() || self.current.as_deref() != Some(path) {
+            return false;
+        }
+        let name = leaf_title(Some(path), ViewMode::Reading).to_string();
+        let mut field = TitleField::new(name);
+        field.select_all();
+        self.title_edit = Some(TitleEdit {
+            group: self.active_group_id(),
+            path: path.to_string(),
+            field,
+            marked: None,
+        });
+        let focus = self.title_focus.clone();
+        window.focus(&focus, cx);
+        window.on_next_frame(move |window, cx| window.focus(&focus, cx));
+        cx.notify();
+        true
     }
 
     /// `canvas:new-file`: `Untitled.canvas` (or the next free number) in
