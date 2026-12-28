@@ -1335,7 +1335,17 @@ impl CanvasView {
                 let target = hit_node(&self.scene.canvas, at)
                     .map(|ix| &self.scene.canvas.nodes[ix])
                     .filter(|n| n.id != from && n.kind != NodeType::Group)
-                    .map(|n| (n.id.clone(), facing_side(&Rect::of(n), at)));
+                    .map(|n| {
+                        // * The target end attaches to the side facing where
+                        //   the edge comes from, so a drop on the middle of a
+                        //   card does not wrap around it.
+                        let source = self
+                            .scene
+                            .node(&from)
+                            .map(|f| anchor(&Rect::of(f), side))
+                            .unwrap_or(at);
+                        (n.id.clone(), facing_side(&Rect::of(n), source))
+                    });
                 self.scene.begin();
                 let mut created = None;
                 let (to, to_side) = match target {
