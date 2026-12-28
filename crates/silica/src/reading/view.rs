@@ -1173,17 +1173,18 @@ impl ReadingView {
             };
             let mut decoder = Some(decoder);
             // Audio is optional: without ffmpeg audio output or rodio, video
-            // still plays silently.
+            // still plays silently. The output stream must live as long as its
+            // sink or the device closes and the soundtrack never plays.
             let mut audio_decoder = crate::video::AudioDecoder::spawn(&path, start);
-            let sink = match rodio::OutputStream::try_default() {
-                Ok((_stream, handle)) => match rodio::Sink::try_new(&handle) {
+            let (stream, sink) = match rodio::OutputStream::try_default() {
+                Ok((stream, handle)) => match rodio::Sink::try_new(&handle) {
                     Ok(sink) => {
                         sink.set_volume(1.0);
-                        Some(sink)
+                        (Some(stream), Some(sink))
                     }
-                    Err(_) => None,
+                    Err(_) => (Some(stream), None),
                 },
-                Err(_) => None,
+                Err(_) => (None, None),
             };
             loop {
                 let wanted = slot
@@ -1258,6 +1259,7 @@ impl ReadingView {
                 audio_decoder.stop();
             }
             drop(sink);
+            drop(stream);
         })
     }
 
