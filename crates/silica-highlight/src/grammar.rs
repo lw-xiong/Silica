@@ -3,9 +3,8 @@
 //! Prism's grammars are plain JavaScript objects: an **ordered** map from a
 //! token name to one pattern or a list of them, each a regex plus four
 //! flags. The order is load-bearing — `comment` before `string` is why a
-//! `//` inside a string is not a comment — so the entries keep the order
-//! they were written in, and every entry is `'static` because the compiled
-//! regex table is keyed by the grammar's address and lives for the process.
+//! `//` inside a string is not a comment — so a `HashMap` would be wrong
+//! here, and the entries keep the order they were written in.
 //!
 //! The flags are Prism's own:
 //!

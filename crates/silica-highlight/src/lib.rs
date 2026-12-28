@@ -1,10 +1,10 @@
 //! Syntax highlighting for fenced code, compatible with Obsidian's.
 //!
 //! Obsidian highlights a rendered code block with Prism.js, so a community
-//! theme styles `.token.keyword` and the **token names are the compatibility
-//! surface** — the argument `docs/silica/Specification.md` makes for this
-//! axis. This crate is therefore a port of Prism rather than a wrapper round
-//! another highlighter: [`engine`] is its tokenizer, [`languages`] its
+//! theme styles `.token.keyword` and the **token names are the
+//! compatibility surface** — the argument `docs/silica/Specification.md` makes for
+//! this axis. This crate is therefore a port of Prism rather than a wrapper
+//! round another highlighter: [`engine`] is its tokenizer, [`languages`] its
 //! grammars, ported from the same upstream source, and [`palette`] the table
 //! saying which `--code-*` of the theme registry each token name is painted
 //! from.
@@ -13,28 +13,16 @@
 //! editor paint from. A language with no ported grammar comes back as no
 //! runs at all, which renders the block plain — what Obsidian does for a
 //! fence whose language Prism has not got.
-//!
-//! A grammar is a `static` of ordered entries: an entry is a token name plus
-//! one or more patterns, each a regex source plus flags. The order is
-//! load-bearing — `comment` before `string` is why a `//` inside a string is
-//! not a comment — so the entries keep the order they were written in, and
-//! every entry is `'static` because a compiled regex table is keyed by the
-//! grammar's address and lives for the process.
-//!
-//! The patterns below are Prism's own, ported key for key from
-//! `components/prism-*.js`. JavaScript's regex flags become inline groups:
-//! `/…/i` is `(?i)…`, `/…/m` is `(?m)…`. Prism's `lookbehind` becomes the
-//! first capture group (`LB`), its `greedy` flag matches against the whole
-//! text rather than one unclaimed run (`GR`), `inside` nests another grammar,
-//! and `alias` adds class names after the type.
 
 pub mod compiled;
 pub mod engine;
 pub mod grammar;
+pub mod hooks;
 pub mod languages;
 pub mod palette;
 
 pub use engine::{spans, to_html, tokenize, Node, Span, Token};
+pub use hooks::tokenize_language;
 pub use languages::{grammar as grammar_for, LANGUAGES};
 pub use palette::{style_of, Paint, Style};
 
@@ -58,10 +46,9 @@ pub struct Run {
 /// Runs whose style is [`Paint::Normal`] with no emphasis are dropped — they
 /// would paint what the block already paints.
 pub fn highlight(code: &str, info: Option<&str>) -> Vec<Run> {
-    let Some(grammar) = language_of(info).and_then(|n| languages::grammar(&n)) else {
+    let Some(nodes) = language_of(info).and_then(|n| hooks::tokenize_language(code, &n)) else {
         return Vec::new();
     };
-    let nodes = engine::tokenize(code, grammar);
     engine::spans(&nodes)
         .into_iter()
         .map(|s| Run {
@@ -77,8 +64,8 @@ pub fn highlight(code: &str, info: Option<&str>) -> Vec<Run> {
 ///
 /// Obsidian takes the first word and lowercases it, and a word holding
 /// anything but `[A-Za-z0-9_-]` does not resolve at all — `c#` and `C++`
-/// are `language-none` (probed 2026-10-29,
-/// [[Specification#Observed code block copy behaviour, Obsidian 1.14.5]]).
+/// are `language-none` (probed 2026-10-29, [[Specification#Observed code
+/// block copy behaviour, Obsidian 1.14.5]]).
 pub fn language_of(info: Option<&str>) -> Option<String> {
     let word = info?.split_whitespace().next()?;
     if word.is_empty()
