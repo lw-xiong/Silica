@@ -86,6 +86,9 @@ export function page({ site, url, title, description, html, toc, layout = 'doc',
   const full = title === site.title ? site.title : `${title} · ${site.title}`;
   const canonical = `https://${site.host}${abs0(url)}`.replace(/\/$/, url === '/' ? '/' : '/');
   const desc = description || site.description;
+  const ld = site.schema
+    ? `\n<script type="application/ld+json">${JSON.stringify({ ...site.schema, url: site.schema.url || canonical }).replace(/</g, '\\u003c')}</script>`
+    : '';
 
   return `<!doctype html>
 <html lang="en" data-layout="${layout}" data-site="${escapeHtml(site.name)}" data-theme-key="${escapeHtml(themeKey)}">
@@ -94,7 +97,7 @@ export function page({ site, url, title, description, html, toc, layout = 'doc',
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(full)}</title>
 <meta name="description" content="${escapeHtml(desc)}">${noindex ? '\n<meta name="robots" content="noindex">' : ''}
-<link rel="canonical" href="${escapeHtml(canonical)}">
+<link rel="canonical" href="${escapeHtml(canonical)}">${ld}
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="${escapeHtml(site.title)}">
 <meta property="og:title" content="${escapeHtml(full)}">

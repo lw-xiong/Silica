@@ -38,7 +38,7 @@ let files = 0;
 const missing = [];
 for (const f of walk(ROOT)) {
   const isPage = f.endsWith('.html');
-  const isIndex = ['sitemap.xml', 'robots.txt', 'search-index.json'].includes(path.basename(f));
+  const isIndex = ['sitemap.xml', 'robots.txt', 'search-index.json', 'llms.txt'].includes(path.basename(f));
   if (!isPage && !isIndex) continue;
   const before = readFileSync(f, 'utf8');
   const after = rewrite(before);
