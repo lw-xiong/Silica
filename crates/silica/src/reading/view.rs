@@ -430,11 +430,30 @@ thread_local! {
 
 /// An audio player for local audio file embeds. Holds one output stream,
 /// one sink (which can play multiple sources sequentially, though we only
-/// play one at a time), and play/pause state.
+/// play one at a time), the file it holds, and play/pause state.
 struct AudioPlayer {
     _stream: OutputStream,
     sink: Sink,
+    /// The file the sink is loaded with: clicking a different embed loads
+    /// its own file instead of toggling this one.
+    path: std::path::PathBuf,
     is_playing: bool,
+}
+
+/// What a click on an audio embed does: toggle the player when it already
+/// holds the clicked file, otherwise load the clicked file.
+#[derive(Debug, PartialEq)]
+enum AudioClick {
+    PlayPause,
+    Load,
+}
+
+fn audio_click(loaded: Option<&std::path::Path>, clicked: &std::path::Path) -> AudioClick {
+    if loaded == Some(clicked) {
+        AudioClick::PlayPause
+    } else {
+        AudioClick::Load
+    }
 }
 
 impl EventEmitter<ReadingEvent> for ReadingView {}
@@ -1902,7 +1921,17 @@ impl ReadingView {
 
 #[cfg(test)]
 mod tests {
-    use super::{line_distance, page_distance, same_note, LINE_HEIGHT};
+    use super::{audio_click, line_distance, page_distance, same_note, AudioClick, LINE_HEIGHT};
+
+    #[test]
+    fn clicking_an_audio_embed_toggles_its_own_file_or_loads_a_new_one() {
+        use std::path::Path;
+        let a = Path::new("/vault/a.mp3");
+        let b = Path::new("/vault/b.mp3");
+        assert_eq!(audio_click(None, a), AudioClick::Load);
+        assert_eq!(audio_click(Some(a), a), AudioClick::PlayPause);
+        assert_eq!(audio_click(Some(a), b), AudioClick::Load);
+    }
 
     #[test]
     fn a_page_is_the_viewport_less_a_strip_of_overlap() {

@@ -1243,8 +1243,11 @@ impl<'a> Renderer<'a> {
                     .and_then(|n| n.to_str())
                     .unwrap_or(&embed.link)
                     .to_string();
-                let is_playing = AUDIO_PLAYER
-                    .with(|p| p.borrow().as_ref().is_some_and(|player| player.is_playing));
+                let is_playing = AUDIO_PLAYER.with(|p| {
+                    p.borrow()
+                        .as_ref()
+                        .is_some_and(|player| player.path == *path && player.is_playing)
+                });
                 let path_clone = path.clone();
                 div()
                     .my_1()
@@ -1259,13 +1262,16 @@ impl<'a> Renderer<'a> {
                     .on_click(move |_, _, _cx| {
                         AUDIO_PLAYER.with(|slot| {
                             let mut slot = slot.borrow_mut();
-                            if let Some(player) = slot.as_mut() {
-                                if player.is_playing {
-                                    player.sink.pause();
-                                    player.is_playing = false;
-                                } else {
-                                    player.sink.play();
-                                    player.is_playing = true;
+                            let loaded = slot.as_ref().map(|p| p.path.as_path());
+                            if audio_click(loaded, &path_clone) == AudioClick::PlayPause {
+                                if let Some(player) = slot.as_mut() {
+                                    if player.is_playing {
+                                        player.sink.pause();
+                                        player.is_playing = false;
+                                    } else {
+                                        player.sink.play();
+                                        player.is_playing = true;
+                                    }
                                 }
                                 return;
                             }
@@ -1286,6 +1292,7 @@ impl<'a> Renderer<'a> {
                             *slot = Some(AudioPlayer {
                                 _stream: stream,
                                 sink,
+                                path: path_clone.clone(),
                                 is_playing: true,
                             });
                         });
