@@ -5,6 +5,7 @@
 //! Clicking a task opens its source note and puts the caret on the task's
 //! line.
 
+use crate::a11y::Accessible;
 use crate::workspace::{VaultState, Workspace};
 use gpui::{
     actions, div, point, prelude::*, px, size, uniform_list, AnyWindowHandle, App, Bounds, Context,
@@ -566,6 +567,7 @@ impl TaskDashboardWindow {
                                 "task-{}:{}",
                                 task.path, task.line
                             )))
+                            .a11y_list_item(task.text.clone(), (ix + 1, self.rows.len()))
                             .flex()
                             .items_center()
                             .px_4()
@@ -575,7 +577,9 @@ impl TaskDashboardWindow {
                             .border_color(theme.border)
                             .cursor_pointer()
                             .hover(|s| s.bg(theme.bg_alt))
-                            .on_click(cx.listener(move |this, _, _, cx| this.open_task(&row, cx)))
+                            .a11y_on_click(
+                                cx.listener(move |this, _, _, cx| this.open_task(&row, cx)),
+                            )
                             .child(
                                 div()
                                     .text_size(px(13.))

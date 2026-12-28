@@ -3,6 +3,7 @@
 //! "Move file to..."), an error line, and one or two buttons. Enter submits,
 //! Escape cancels; Up and Down walk the suggestions.
 
+use crate::a11y::Accessible;
 use crate::text_input::{InputEvent, TextInput};
 use crate::theme::Theme;
 use gpui::{
@@ -235,6 +236,7 @@ impl Prompt {
                 Some(
                     div()
                         .id(("prompt-row", ix))
+                        .a11y_list_item(label.clone(), (ix + 1, self.filtered.len()))
                         .w_full()
                         .h(px(30.))
                         .px_3()
@@ -245,7 +247,7 @@ impl Prompt {
                         .text_size(px(13.))
                         .when(selected, |d| d.bg(theme.bg_active))
                         .hover(|s| s.bg(theme.bg_alt))
-                        .on_click(cx.listener(move |this, _, _, cx| {
+                        .a11y_on_click(cx.listener(move |this, _, _, cx| {
                             this.selected = ix;
                             this.submit(cx);
                         }))
@@ -348,19 +350,23 @@ impl Render for Prompt {
                     .gap_2()
                     .mt_1()
                     .children(self.spec.tertiary.clone().map(|label| {
-                        button("prompt-tertiary", label, false, &theme)
+                        button("prompt-tertiary", label.clone(), false, &theme)
+                            .a11y_button(label)
                             .on_click(cx.listener(|_, _, _, cx| cx.emit(PromptEvent::Tertiary)))
                     }))
                     .children(self.spec.secondary.clone().map(|label| {
-                        button("prompt-secondary", label, false, &theme)
+                        button("prompt-secondary", label.clone(), false, &theme)
+                            .a11y_button(label)
                             .on_click(cx.listener(|_, _, _, cx| cx.emit(PromptEvent::Secondary)))
                     }))
                     .child(
                         button("prompt-cancel", "Cancel".into(), false, &theme)
+                            .a11y_button("Cancel")
                             .on_click(cx.listener(|_, _, _, cx| cx.emit(PromptEvent::Cancel))),
                     )
                     .child(
                         button("prompt-confirm", self.spec.confirm.clone(), true, &theme)
+                            .a11y_button(self.spec.confirm.clone())
                             .on_click(cx.listener(|this, _, _, cx| this.submit(cx))),
                     ),
             )

@@ -7,6 +7,7 @@
 //! that, kept separate from the quick switcher because it picks from a
 //! given list rather than from the vault.
 
+use crate::a11y::Accessible;
 use crate::text_input::{InputEvent, TextInput};
 use crate::theme::Theme;
 use gpui::{
@@ -213,6 +214,7 @@ impl Chooser {
                 Some(
                     div()
                         .id(("chooser-row", ix))
+                        .a11y_list_item(m.row.label.clone(), (ix + 1, self.matches.len()))
                         .w_full()
                         .h(px(34.))
                         .px_3()
@@ -223,7 +225,7 @@ impl Chooser {
                         .cursor_pointer()
                         .when(selected, |d| d.bg(theme.bg_active))
                         .hover(|s| s.bg(theme.bg_alt))
-                        .on_click(cx.listener(move |this, _, _, cx| {
+                        .a11y_on_click(cx.listener(move |this, _, _, cx| {
                             this.selected = ix;
                             this.choose(cx);
                         }))

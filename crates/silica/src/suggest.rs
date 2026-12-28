@@ -6,6 +6,7 @@
 //! rows. This module is the window onto that: a list anchored under the
 //! cursor, the selected row, and the mouse.
 
+use crate::a11y::Accessible;
 use crate::editor::Editor;
 use crate::theme::Theme;
 use gpui::{
@@ -121,6 +122,7 @@ pub fn render(
         let muted = matches!(item.item, Item::Literal);
         div()
             .id(("suggest-row", ix))
+            .a11y_list_item(item.label.clone(), (ix + 1, state.items.len()))
             .w_full()
             .h(px(ROW))
             .px_2()
@@ -133,12 +135,9 @@ pub fn render(
             .cursor_pointer()
             .when(selected, |d| d.bg(theme.bg_active))
             .hover(|s| s.bg(theme.bg_alt))
-            .on_mouse_down(
-                gpui::MouseButton::Left,
-                cx.listener(move |this, _, window, cx| {
-                    this.accept_suggestion_at(ix, Accept::Whole, window, cx);
-                }),
-            )
+            .a11y_on_click(cx.listener(move |this, _, window, cx| {
+                this.accept_suggestion_at(ix, Accept::Whole, window, cx);
+            }))
             .child(
                 div()
                     .text_size(px(13.))

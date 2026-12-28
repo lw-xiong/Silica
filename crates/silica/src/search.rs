@@ -15,6 +15,7 @@
 //! the workspace reads and writes them through [`SearchPane::restore`] and
 //! [`SearchPane::leaf_state`].
 
+use crate::a11y::Accessible;
 use crate::assets::icon;
 use crate::canvas::menu::tooltip;
 use crate::explorer::SortOrder;
@@ -1090,6 +1091,7 @@ impl SearchPane {
         });
         div()
             .id(("search-file", row_ix))
+            .a11y_button(path.clone())
             .relative()
             .w_full()
             .min_h(px(FILE_ROW_HEIGHT))
@@ -1102,7 +1104,7 @@ impl SearchPane {
             .rounded(px(8.))
             .cursor_pointer()
             .hover(|s| s.bg(theme.bg_alt))
-            .on_click(cx.listener(move |this, _, _, cx| {
+            .a11y_on_click(cx.listener(move |this, _, _, cx| {
                 this.focused = Some(row_ix);
                 this.toggle(path.clone(), cx)
             }))
@@ -1308,6 +1310,7 @@ impl SearchPane {
         active_wash.a = ACTIVE_ALPHA;
         let match_case = div()
             .id("search-match-case")
+            .a11y_toggle_button("Match case", matching)
             .w(px(24.))
             .h(px(20.))
             .flex()
@@ -1318,7 +1321,7 @@ impl SearchPane {
             .when(matching, |d| d.bg(active_wash))
             .hover(|s| s.bg(theme.bg_alt))
             .tooltip(tooltip("Match case"))
-            .on_click(cx.listener(move |this, _, _, cx| this.set_matching_case(!matching, cx)))
+            .a11y_on_click(cx.listener(move |this, _, _, cx| this.set_matching_case(!matching, cx)))
             .child(icon(
                 "case-sensitive",
                 ICON_SIZE,
@@ -1331,6 +1334,7 @@ impl SearchPane {
         let clear = has_text.then(|| {
             div()
                 .id("search-clear")
+                .a11y_button("Clear search")
                 .w(px(28.))
                 .h(px(30.))
                 .flex()
@@ -1338,7 +1342,7 @@ impl SearchPane {
                 .justify_center()
                 .cursor_pointer()
                 .tooltip(tooltip("Clear search"))
-                .on_click(cx.listener(|this, _, window, cx| {
+                .a11y_on_click(cx.listener(|this, _, window, cx| {
                     this.set_query("", cx);
                     window.focus(&this.input.focus_handle(cx), cx);
                 }))
@@ -1388,6 +1392,7 @@ impl SearchPane {
         let settings_open = self.settings_open;
         let settings = div()
             .id("search-settings")
+            .a11y_button("Search settings")
             .flex_shrink_0()
             .w(px(28.))
             .h(px(24.))
@@ -1399,7 +1404,7 @@ impl SearchPane {
             .when(settings_open, |d| d.bg(active_wash))
             .hover(|s| s.bg(theme.bg_alt))
             .tooltip(tooltip("Search settings"))
-            .on_click(cx.listener(|this, _, _, cx| {
+            .a11y_on_click(cx.listener(|this, _, _, cx| {
                 this.settings_open = !this.settings_open;
                 cx.notify();
             }))
@@ -1494,6 +1499,7 @@ impl SearchPane {
 
         let replace_all_btn = div()
             .id("search-replace-all")
+            .a11y_button("Replace all in vault")
             .flex_shrink_0()
             .h(px(24.))
             .px(px(8.))
@@ -1505,7 +1511,7 @@ impl SearchPane {
             .bg(theme.bg_alt)
             .hover(|s| s.bg(theme.border))
             .tooltip(tooltip("Replace all in vault (Enter)"))
-            .on_click(cx.listener(|this, _, _, cx| {
+            .a11y_on_click(cx.listener(|this, _, _, cx| {
                 this.replace_all(cx);
             }))
             .child(
@@ -1695,6 +1701,7 @@ impl SearchPane {
         let sort_open = self.sort_menu_open;
         let sort_control = div()
             .id("search-sort")
+            .a11y_button("Change sort order")
             .flex()
             .flex_row()
             .items_center()
@@ -1709,7 +1716,7 @@ impl SearchPane {
             .when(sort_open, |d| d.bg(theme.bg_alt))
             .hover(|s| s.bg(theme.bg_alt))
             .tooltip(tooltip("Change sort order"))
-            .on_click(cx.listener(|this, event: &ClickEvent, _, cx| {
+            .a11y_on_click(cx.listener(|this, event: &ClickEvent, _, cx| {
                 this.menu_at = event.position();
                 this.sort_menu_open = !this.sort_menu_open;
                 this.count_menu_open = false;

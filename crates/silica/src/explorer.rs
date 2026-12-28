@@ -19,6 +19,7 @@
 //! and Escape hands the keyboard back to the main area — what the
 //! 2026-10-21 `explorer-keyboard` probe saw Obsidian do.
 
+use crate::a11y::Accessible;
 use crate::assets::icon;
 use crate::canvas::menu::tooltip;
 use crate::i18n::t;
@@ -1393,6 +1394,7 @@ impl FileExplorer {
             list = list.child(
                 div()
                     .id(("explorer-menu-item", ix))
+                    .a11y_button(item.label)
                     .flex()
                     .items_center()
                     .gap_2()
@@ -1400,7 +1402,7 @@ impl FileExplorer {
                     .py_1()
                     .cursor_pointer()
                     .hover(|s| s.bg(theme.bg_alt))
-                    .on_click(cx.listener(move |this, _, _, cx| {
+                    .a11y_on_click(cx.listener(move |this, _, _, cx| {
                         this.close_menu(cx);
                         if let Some(event) = event.take() {
                             // * t("Rename...") renames on the row, the way F2
@@ -1756,6 +1758,11 @@ impl FileExplorer {
                 Some(
                     div()
                         .id(("row", ix))
+                        .a11y_tree_item(
+                            row.depth + 1,
+                            row.is_folder.then(|| !self.tree.is_collapsed(&row.path)),
+                            active,
+                        )
                         .w_full()
                         .h(px(25.))
                         .mb(px(2.))
@@ -1789,7 +1796,7 @@ impl FileExplorer {
                         //   the press lands the caret instead, and the
                         //   field's own element takes it below.
                         .when(!renaming, |d| {
-                            d.on_click(cx.listener(
+                            d.a11y_on_click(cx.listener(
                                 move |this, event: &gpui::ClickEvent, window, cx| {
                                     let modifiers = event.modifiers();
                                     this.click(
