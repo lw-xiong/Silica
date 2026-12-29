@@ -2035,6 +2035,9 @@ impl<'a> Renderer<'a> {
             })
             .collect();
         if formulas.is_empty() && vertical.is_empty() {
+            if crate::rtl::is_rtl(&text.text) {
+                return self.rtl_text(text, size);
+            }
             return self
                 .interactive(text, &text.text, &text.runs, &text.links)
                 .into_any_element();
@@ -2153,6 +2156,50 @@ impl<'a> Renderer<'a> {
             .collect();
         let (interactive, layout) = self.interactive_with_layout(text, &shaped, &runs, &links);
         Overlay::new(interactive.into_any_element(), layout, inlines, em, t.text).into_any_element()
+    }
+
+    /// A right-to-left `RichText` laid out by [`crate::rtl::RtlText`] instead
+    /// of gpui's wrapping, whose byte-to-x maps assume x rises with the byte.
+    fn rtl_text(&self, text: &RichText, size: f32) -> AnyElement {
+        let t = self.theme;
+        let mut highlights: Vec<_> = text
+            .runs
+            .iter()
+            .map(|(range, style)| (range.clone(), self.highlight(*style)))
+            .collect();
+        if let Some((start, end)) = self.selection.and_then(|ranges| {
+            ranges
+                .iter()
+                .find(|(_, rid, _, _)| *rid == text.id)
+                .map(|(_, _, s, e)| (*s, *e))
+        }) {
+            highlights.push((start..end, self.selection_highlight()));
+        }
+        let mono: Vec<_> = text
+            .runs
+            .iter()
+            .filter(|(_, s)| s.code || s.html || s.kbd)
+            .map(|(range, _)| (range.clone(), t.mono_font.clone()))
+            .collect();
+        let ranges: Vec<_> = text.links.iter().map(|(r, _)| r.clone()).collect();
+        let targets: Vec<LinkTarget> = text.links.iter().map(|(_, l)| l.clone()).collect();
+        let on_link = self.on_link.clone();
+        div()
+            .text_size(px(size))
+            .child(
+                crate::rtl::RtlText::new(
+                    ("rich", text.id),
+                    SharedString::from(text.text.clone()),
+                    highlights,
+                    mono,
+                )
+                .on_click(ranges, move |ix, window, cx| {
+                    if let Some(target) = targets.get(ix).cloned() {
+                        on_link(target, window, cx);
+                    }
+                }),
+            )
+            .into_any_element()
     }
 
     fn interactive(
