@@ -73,6 +73,13 @@ jobs:
           (sha256sum "${archive}" 2>/dev/null || shasum -a 256 "${archive}") > "${archive}.sha256"
           echo "path=${archive}" >> "$GITHUB_OUTPUT"
           echo "sha=${archive}.sha256" >> "$GITHUB_OUTPUT"
+          if [ "${{ runner.os }}" = "Linux" ]; then
+            VERSION="${version}" tools/appimage/build.sh --binary "${release_dir}/silica" --out .
+            appimage="silica-${version}-x86_64.AppImage"
+            sha256sum "${appimage}" > "${appimage}.sha256"
+            echo "image=${appimage}" >> "$GITHUB_OUTPUT"
+            echo "image_sha=${appimage}.sha256" >> "$GITHUB_OUTPUT"
+          fi
 
       - uses: softprops/action-gh-release@v2
         with:
@@ -85,6 +92,22 @@ jobs:
             ${{ steps.archive.outputs.path }}
             ${{ steps.archive.outputs.sha }}
           generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Attach the Linux AppImage
+        if: runner.os == 'Linux'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: Silica ${{ github.ref_name }}
+          draft: false
+          prerelease: false
+          reuse_release: true
+          files: |
+            ${{ steps.archive.outputs.image }}
+            ${{ steps.archive.outputs.image_sha }}
+          generate_release_notes: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
