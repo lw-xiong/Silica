@@ -624,7 +624,7 @@ impl PluginHost {
             };
         }
 
-        drain_jobs(&runtime);
+        drain_jobs(&context);
 
         /// A plugin's registration payload must stay bounded: a hostile
         /// plugin can emit an arbitrarily large `__silica_take()` result.
@@ -776,7 +776,7 @@ impl PluginHost {
                 .map_err(|error| describe(&ctx, error))
         });
         // * An async command does its work in the jobs after the call returns.
-        drain_jobs(&self._runtime);
+        drain_jobs(&self.context);
         result
     }
 
@@ -800,7 +800,7 @@ impl PluginHost {
                 }
             }
         });
-        drain_jobs(&self._runtime);
+        drain_jobs(&self.context);
     }
 
     /// Runs a command the plugin registered, by id.
@@ -1481,14 +1481,14 @@ const BOOTSTRAP: &str = r#"
 /// Runs the promise jobs a plugin queued. A plugin that awaits before it
 /// registers anything is ordinary, and skipping this loses everything after
 /// the first `await`.
-fn drain_jobs(runtime: &Runtime) {
-    while runtime.is_job_pending() {
+fn drain_jobs(context: &Context) {
+    context.with(|ctx| loop {
         // * A job that throws is recorded as a notice, not a failure: one
         //   throwing job must not stop the rest of the queue.
-        if runtime.execute_pending_job().is_err() {
-            continue;
+        if ctx.drain_jobs().is_ok() {
+            break;
         }
-    }
+    });
 }
 
 /// A thrown JavaScript value as a sentence, with the JS stack line kept so a

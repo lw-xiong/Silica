@@ -107,7 +107,7 @@ impl SettingsView {
         let name = crate::i18n::t(tab.name());
         div()
             .id(SharedString::from(format!("settings-nav-{}", tab.name())))
-            .a11y_tab(name.clone(), set, active)
+            .a11y_tab(name, set, active)
             .mx_2()
             .px_2()
             .py(px(5.))

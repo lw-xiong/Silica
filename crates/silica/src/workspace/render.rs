@@ -312,7 +312,7 @@ impl Workspace {
             list = list.child(
                 div()
                     .id(("pane-section", next()))
-                    .a11y_toggle_button(section.label.clone(), !folded)
+                    .a11y_toggle_button(section.label, !folded)
                     .group("pane-section")
                     .w_full()
                     .flex_shrink_0()
