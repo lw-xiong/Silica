@@ -36,7 +36,8 @@
     "/assets/silica.css"
   ],
   "scripts": [
-    "/assets/platform.js"
+    "/assets/platform.js",
+    "/assets/motion.js"
   ],
   "nav": [
     {

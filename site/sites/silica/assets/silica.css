@@ -377,3 +377,44 @@ figure.shot figcaption {
   .stat { border-left:0; border-top:1px solid var(--border); padding:20px 0 4px; }
   .stat:first-child { border-top:1px solid var(--border); }
 }
+
+/* ---------- motion ----------
+   Entry and scroll rise on the marketing pages only; the manual is read, so
+   nothing there moves except a copy button confirming a click. Curves are
+   explicit: ease-out-quint for entrances, a small back-spring for feedback. */
+@keyframes rise { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+
+.prose figure.code pre { padding-right:58px; }
+.copy-code {
+  position:absolute; top:10px; right:10px;
+  font-family:var(--mono); font-size:10px; letter-spacing:.13em; text-transform:uppercase;
+  color:var(--dim); background:var(--bg); border:1px solid var(--border);
+  border-radius:var(--r); padding:3px 7px; cursor:pointer;
+  opacity:0; transition:opacity .2s ease, color .2s ease, border-color .2s ease, transform .22s cubic-bezier(.34,1.56,.64,1);
+}
+.prose figure.code:hover .copy-code, .copy-code:focus-visible, .copy-code.done { opacity:1; }
+.copy-code:hover { color:var(--head); border-color:var(--dim); }
+.copy-code:active { transform:scale(.94); }
+.copy-code.done { color:var(--accent); border-color:var(--accent); transform:scale(1.05); }
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-layout="page"] .hero > * { animation:rise .6s cubic-bezier(.22,1,.36,1) both; }
+  html[data-layout="page"] .hero > :nth-child(2) { animation-delay:.04s; }
+  html[data-layout="page"] .hero > :nth-child(3) { animation-delay:.08s; }
+  html[data-layout="page"] .hero > :nth-child(4) { animation-delay:.12s; }
+  html[data-layout="page"] .hero > :nth-child(5) { animation-delay:.16s; }
+  html[data-layout="page"] .hero > :nth-child(6) { animation-delay:.2s; }
+  html[data-layout="page"] .hero > :nth-child(7) { animation-delay:.24s; }
+  @supports (animation-timeline: view()) {
+    html[data-layout="page"] .band > * {
+      animation:rise .6s cubic-bezier(.22,1,.36,1) both;
+      animation-timeline:view();
+      animation-range:entry 0% cover 20%;
+    }
+  }
+  .copy-code { transition:opacity .2s ease, color .2s ease, border-color .2s ease, transform .22s cubic-bezier(.34,1.56,.64,1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .copy-code { transition:opacity .2s ease, color .2s ease, border-color .2s ease; }
+  .copy-code.done { transform:none; }
+}
