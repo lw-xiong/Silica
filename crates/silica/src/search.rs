@@ -1234,6 +1234,7 @@ impl SearchPane {
                     },
                     row_ix,
                 ))
+                .a11y_button("Show more context")
                 .absolute()
                 .right(px(2.))
                 .when(up, |d| d.top(px(2.)))
@@ -1246,7 +1247,7 @@ impl SearchPane {
                 .group_hover("search-match", |s| s.visible())
                 .hover(|s| s.bg(theme.bg_alt))
                 .tooltip(tooltip("Show more context"))
-                .on_click(cx.listener(move |this, _, _, cx| {
+                .a11y_on_click(cx.listener(move |this, _, _, cx| {
                     this.grow_context(path.clone(), offset, up, cx);
                     cx.stop_propagation();
                 }))
@@ -1259,6 +1260,7 @@ impl SearchPane {
         let light = !theme.dark;
         div()
             .id(("search-match", row_ix))
+            .a11y_button(format!("{}: {}", path, shown.snippet.trim()))
             .group("search-match")
             .relative()
             .w_full()
@@ -1278,7 +1280,7 @@ impl SearchPane {
             .py(px(8.))
             .cursor_pointer()
             .hover(move |s| s.bg(wash))
-            .on_click(cx.listener(move |this, _, _, cx| {
+            .a11y_on_click(cx.listener(move |this, _, _, cx| {
                 this.focused = Some(row_ix);
                 cx.emit(SearchEvent::Open(path.clone(), open_at));
             }))

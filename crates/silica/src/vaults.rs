@@ -19,6 +19,7 @@
 //! no answer to, so the sandbox vault takes that place. Obsidian's fourth
 //! row is a language dropdown; Silica is English only and has none.
 
+use crate::a11y::Accessible;
 use crate::assets::{icon, logo};
 use crate::theme::{Theme, FONT_UI_MEDIUM, FONT_UI_SMALL, FONT_UI_SMALLER};
 use crate::workspace::Workspace;
@@ -335,6 +336,7 @@ impl VaultManager {
         let open = self.menu == Some(ix);
         div()
             .id(("vault-row", ix))
+            .a11y_button(row.name.clone())
             .relative()
             .flex()
             .flex_row()
@@ -347,7 +349,7 @@ impl VaultManager {
             .hover(|s| s.bg(theme.bg_alt))
             .when(open, |d| d.bg(theme.bg_alt))
             .tooltip(crate::canvas::menu::tooltip(row.path.display().to_string()))
-            .on_click(
+            .a11y_on_click(
                 cx.listener(move |this, _, window, cx| this.open_vault(path.clone(), window, cx)),
             )
             .child(
@@ -373,6 +375,7 @@ impl VaultManager {
             .child(
                 div()
                     .id(("vault-row-options", ix))
+                    .a11y_button("Vault options")
                     .flex_shrink_0()
                     .size(px(24.))
                     .flex()
@@ -388,7 +391,7 @@ impl VaultManager {
                     // * The row under it opens the vault: a click on the
                     //   ellipsis must not do both.
                     .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .on_click(cx.listener(move |this, _, _, cx| {
+                    .a11y_on_click(cx.listener(move |this, _, _, cx| {
                         this.menu = if this.menu == Some(ix) {
                             None
                         } else {
@@ -462,6 +465,7 @@ impl VaultManager {
             list = list.child(
                 div()
                     .id(("vault-row-menu-item", ix * ROW_ITEMS.len() + n))
+                    .a11y_button(item.label())
                     .flex()
                     .flex_row()
                     .items_center()
@@ -474,7 +478,7 @@ impl VaultManager {
                     .text_color(color)
                     .hover(|s| s.bg(theme.bg_alt))
                     .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .on_click(cx.listener(move |this, _, _, cx| {
+                    .a11y_on_click(cx.listener(move |this, _, _, cx| {
                         cx.stop_propagation();
                         this.run_item(ix, item, cx);
                     }))
@@ -539,6 +543,7 @@ impl VaultManager {
             .child(
                 div()
                     .id(option.name)
+                    .a11y_button(option.button)
                     .flex_shrink_0()
                     .px(px(16.))
                     .h(px(32.))
@@ -560,7 +565,7 @@ impl VaultManager {
                             s.bg(theme.bg_active)
                         }
                     })
-                    .on_click(cx.listener(move |this, _, window, cx| this.go(go, window, cx)))
+                    .a11y_on_click(cx.listener(move |this, _, window, cx| this.go(go, window, cx)))
                     .child(option.button),
             )
     }

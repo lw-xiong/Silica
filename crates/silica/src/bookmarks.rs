@@ -4,6 +4,7 @@
 //! The pane only shows and asks; the workspace owns the file and does the
 //! opening, so every click comes out as a [`BookmarkEvent`].
 
+use crate::a11y::Accessible;
 use crate::theme::Theme;
 use gpui::{
     anchored, deferred, div, prelude::*, px, Context, EventEmitter, Pixels, Point, SharedString,
@@ -233,11 +234,12 @@ impl BookmarksPane {
             .child(
                 div()
                     .id("bookmarks-menu-remove")
+                    .a11y_button("Remove")
                     .px_3()
                     .py_1()
                     .cursor_pointer()
                     .hover(|s| s.bg(theme.bg_alt))
-                    .on_click(cx.listener(move |this, _, _, cx| {
+                    .a11y_on_click(cx.listener(move |this, _, _, cx| {
                         this.menu = None;
                         cx.emit(BookmarkEvent::Remove(at.clone()));
                         cx.notify();
@@ -337,6 +339,7 @@ impl Render for BookmarksPane {
                 let click_row = row.clone();
                 div()
                     .id(("bookmark", ix))
+                    .a11y_tree_item(row.depth + 1, is_group.then_some(!row.collapsed), active)
                     .flex()
                     .flex_row()
                     .items_center()
@@ -349,7 +352,7 @@ impl Render for BookmarksPane {
                     .text_size(px(13.))
                     .when(active, |d| d.bg(theme.bg_active))
                     .hover(|s| s.bg(theme.bg_alt))
-                    .on_click(cx.listener(move |this, _, _, cx| this.activate(&click_row, cx)))
+                    .a11y_on_click(cx.listener(move |this, _, _, cx| this.activate(&click_row, cx)))
                     .on_mouse_down(
                         gpui::MouseButton::Right,
                         cx.listener(move |this, event: &gpui::MouseDownEvent, _, cx| {
