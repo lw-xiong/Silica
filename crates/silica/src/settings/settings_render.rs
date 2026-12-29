@@ -513,6 +513,7 @@ impl SettingsView {
         self.menu = None;
         self.field.update(cx, |input, cx| {
             input.set_placeholder(field.placeholder);
+            input.set_a11y_name(field.key);
             input.set_text(value, cx);
         });
         window.focus(&self.field.focus_handle(cx), cx);

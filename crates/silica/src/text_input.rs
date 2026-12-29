@@ -10,6 +10,7 @@
 //! are made of do: Shift with a motion extends it, Ctrl+A takes all of it,
 //! Ctrl+C/X/V go through the system clipboard, and typing replaces it.
 
+use crate::a11y::Accessible;
 use crate::theme::Theme;
 use gpui::{
     actions, canvas, div, fill, point, prelude::*, px, size, App, Bounds, ClipboardItem, Context,
@@ -283,6 +284,9 @@ pub struct TextInput {
     pad_right: Pixels,
     layout: Layout,
     dragging: bool,
+    /// What assistive technology calls the field; `None` leaves it as the
+    /// plain painted box it has always been.
+    a11y_name: Option<SharedString>,
 }
 
 impl EventEmitter<InputEvent> for TextInput {}
@@ -304,7 +308,13 @@ impl TextInput {
             pad_right: px(8.),
             layout: Layout::default(),
             dragging: false,
+            a11y_name: None,
         }
+    }
+
+    /// Names the field for assistive technology.
+    pub fn set_a11y_name(&mut self, name: impl Into<SharedString>) {
+        self.a11y_name = Some(name.into());
     }
 
     pub fn text(&self) -> &str {
@@ -692,7 +702,7 @@ impl Render for TextInput {
         let theme = cx.global::<Theme>().clone();
         let entity = cx.entity();
         let paint_entity = entity.clone();
-        div()
+        let root = div()
             .key_context("TextInput")
             .track_focus(&self.focus_handle)
             .on_action(cx.listener(Self::left))
@@ -880,7 +890,17 @@ impl Render for TextInput {
                     },
                 )
                 .size_full(),
-            )
+            );
+        match self.a11y_name.clone() {
+            Some(name) => {
+                let value = SharedString::from(self.content.text.clone());
+                let placeholder = self.placeholder.clone();
+                root.id(SharedString::from(format!("text-input-{name}")))
+                    .a11y_field_face(name, "", value, placeholder)
+                    .into_any_element()
+            }
+            None => root.into_any_element(),
+        }
     }
 }
 
