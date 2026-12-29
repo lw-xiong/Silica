@@ -36,9 +36,10 @@ description: Download Silica 1.0.1 for Linux, Windows or macOS — one archive p
   <div class="dl-grid">
     <div class="dl" data-platform="linux">
       <h3>Linux</h3>
-      <p class="os">x86-64 · <code>.tar.gz</code> · about 26 MB</p>
+      <p class="os">x86-64 · <code>.tar.gz</code> or <code>.AppImage</code> · about 26 MB</p>
       <a class="btn primary" href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-1.0.1-x86_64-unknown-linux-gnu.tar.gz">Download 1.0.1</a>
       <ul>
+        <li>The AppImage (<code>silica-1.0.1-x86_64.AppImage</code>) runs with no installation or root — <code>chmod +x</code> and pass a vault</li>
         <li>Needs a Vulkan-capable driver; Wayland and X11 both work</li>
         <li>The reference machine: NixOS on Wayland with an NVIDIA GPU</li>
         <li>On NixOS, run it through the repository's <code>shell.nix</code>, which supplies the

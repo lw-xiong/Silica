@@ -12,12 +12,20 @@ put it wherever you keep such things, and run it with the path to a vault.
 
 Releases are published on [GitHub](https://github.com/lw-xiong/Silica/releases) from a
 `v*` tag: one archive per platform — Linux x86-64, Windows x86-64 and macOS on Apple
-silicon — each with a `.sha256` checksum beside it.
+silicon — each with a `.sha256` checksum beside it. Linux also ships an AppImage.
 
 ```shell
 tar xf silica-1.0.1-x86_64-unknown-linux-gnu.tar.gz
 sha256sum -c silica-1.0.1-x86_64-unknown-linux-gnu.tar.gz.sha256   # the checksum beside it
 ./silica ~/notes
+```
+
+On Linux the same release carries `silica-1.0.1-x86_64.AppImage`: one executable with the
+binary, desktop entry and icon theme inside, no installation or root needed.
+
+```shell
+chmod +x silica-1.0.1-x86_64.AppImage
+./silica-1.0.1-x86_64.AppImage ~/notes
 ```
 
 > **Warning** Nothing is code signed or notarized. Linux is the platform Silica is developed on
@@ -55,11 +63,10 @@ cargo test --workspace            # library suites, including the conformance ra
 ./target/release/silica ~/notes
 ```
 
-> **Note** `gpui` and `gpui_platform` are git dependencies pinned to a Zed release commit,
-> because the crates.io release is stale and crashes on NVIDIA. `libc` is pinned too, for an
-> old `xattr` in gpui's tree. Both pins are explained in the root `Cargo.toml`. This is why
-> `--locked` matters: resolving the dependencies freshly can get you a build that does not
-> run.
+> **Note** `gpui`, `gpui_platform` and the HTTP client are the 0.3.0 crates.io release. The
+> toolchain is pinned to stable ≥ 1.101 by `rust-toolchain.toml` (`gpui-macros` uses a
+> `str` method stabilized there), and `Cargo.lock` pins the rest, which is why `--locked`
+> matters.
 
 A release build is the one to use. In a debug build the editor reparses the note on every
 keystroke in the foreground, which is fine for a test and unpleasant for typing.

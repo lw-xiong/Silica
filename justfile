@@ -51,6 +51,11 @@ build:
     cargo build --release --workspace
     @echo "binaries in $CARGO_TARGET_DIR/release"
 
+# Build a Linux AppImage of the release binary into dist/
+appimage:
+    tools/appimage/build.sh --out {{justfile_directory()}}/dist
+    @ls -lh {{justfile_directory()}}/dist/silica-*.AppImage
+
 # Release build of the MCP server alone, for the entry in .mcp.json
 mcp:
     cargo build --release -p silica-mcp
