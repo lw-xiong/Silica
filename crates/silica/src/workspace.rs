@@ -8,6 +8,7 @@
 //! then kept current by a filesystem watcher: changed paths are re-read and
 //! re-indexed in place, link edges re-resolved, and every pane refreshed.
 
+use crate::a11y::Accessible;
 use crate::assets::{icon, logo};
 use crate::backlinks::{self, Group, Match as PaneMatch, Section};
 use crate::bases::{BasesEvent, BasesView};
@@ -11233,6 +11234,15 @@ impl Render for Workspace {
         //   reaches each list modal's `on_mouse_down_out`, which is bounds
         //   based rather than hitbox based, and Settings closes on its own
         //   backdrop click.
+        let modal_name: Option<SharedString> = match self.modal {
+            Modal::None => None,
+            Modal::Switcher => Some("Quick switcher".into()),
+            Modal::Palette => Some("Command palette".into()),
+            Modal::Prompt => Some("Prompt".into()),
+            Modal::Chooser => Some("Choose".into()),
+            Modal::CopyResults => Some("Copy results".into()),
+            Modal::Settings => Some("Settings".into()),
+        };
         let overlay: Option<gpui::AnyElement> = match self.modal {
             Modal::None => None,
             Modal::Switcher
@@ -11249,7 +11259,9 @@ impl Render for Workspace {
                 };
                 Some(
                     div()
+                        .id("modal-root")
                         .occlude()
+                        .a11y_dialog(modal_name, None)
                         .absolute()
                         .inset_0()
                         .flex()
@@ -11279,6 +11291,7 @@ impl Render for Workspace {
                     .child(
                         div()
                             .id("settings-frame")
+                            .a11y_dialog(Some("Settings".into()), None)
                             .h_full()
                             // * Obsidian's modal is `min(90vw, 1100px)`. The
                             //   frame has to carry the width, because a frame

@@ -5,6 +5,7 @@
 
 use super::calendar::render_calendar_pane;
 use super::*;
+use crate::a11y::Accessible;
 
 actions!(
     pane_keys,
@@ -1511,6 +1512,7 @@ impl Workspace {
                     .child(
                         div()
                             .id("right-dock-tabs")
+                            .a11y_tab_list(13)
                             .flex()
                             .flex_row()
                             .items_center()

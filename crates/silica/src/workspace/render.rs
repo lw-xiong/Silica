@@ -4,6 +4,7 @@
 //! `workspace.rs` per the audit's module-size finding.
 
 use super::*;
+use crate::a11y::Accessible;
 
 impl Workspace {
     /// A sidebar's tab: Obsidian shows the view's icon alone, 16 px in a
@@ -19,6 +20,7 @@ impl Workspace {
     ) -> impl IntoElement {
         div()
             .id(label)
+            .a11y_toggle_button(label, active)
             .flex_shrink_0()
             .w(px(28.))
             .h(px(25.))
@@ -29,7 +31,7 @@ impl Workspace {
             .rounded(px(4.))
             .when(active, |d| d.bg(theme.bg_active))
             .hover(|s| s.bg(theme.bg_alt))
-            .on_click(cx.listener(move |this, _, window, cx| on_click(this, window, cx)))
+            .a11y_on_click(cx.listener(move |this, _, window, cx| on_click(this, window, cx)))
             .child(icon(
                 icon_name,
                 ICON_SIZE,
@@ -49,6 +51,7 @@ impl Workspace {
     ) -> gpui::Stateful<gpui::Div> {
         div()
             .id(id)
+            .a11y_toggle_button(label, active)
             .flex_shrink_0()
             .w(px(28.))
             .h(px(24.))
@@ -217,6 +220,7 @@ impl Workspace {
             list = list.child(
                 div()
                     .id(("backlinks-sort-item", ix))
+                    .a11y_toggle_button(order.label(), checked)
                     .flex()
                     .flex_row()
                     .items_center()
@@ -225,7 +229,9 @@ impl Workspace {
                     .py_1()
                     .cursor_pointer()
                     .hover(|s| s.bg(theme.bg_alt))
-                    .on_click(cx.listener(move |this, _, _, cx| this.set_backlink_sort(order, cx)))
+                    .a11y_on_click(
+                        cx.listener(move |this, _, _, cx| this.set_backlink_sort(order, cx)),
+                    )
                     .child(
                         div()
                             .w(px(16.))
@@ -306,6 +312,7 @@ impl Workspace {
             list = list.child(
                 div()
                     .id(("pane-section", next()))
+                    .a11y_toggle_button(section.label.clone(), !folded)
                     .group("pane-section")
                     .w_full()
                     .flex_shrink_0()
@@ -319,7 +326,7 @@ impl Workspace {
                     .rounded(px(8.))
                     .cursor_pointer()
                     .hover(|s| s.bg(theme.bg_alt))
-                    .on_click(
+                    .a11y_on_click(
                         cx.listener(move |this, _, _, cx| this.toggle_section(which, s_ix, cx)),
                     )
                     .child(
@@ -413,6 +420,7 @@ impl Workspace {
                     let key = key.clone();
                     div()
                         .id(("pane-chevron", next()))
+                        .a11y_button(if collapsed { "Expand" } else { "Collapse" })
                         .w(px(16.))
                         .h(px(17.))
                         .flex_shrink_0()
@@ -420,7 +428,7 @@ impl Workspace {
                         .items_center()
                         .justify_center()
                         .opacity(0.85)
-                        .on_click(cx.listener(move |this, _, _, cx| {
+                        .a11y_on_click(cx.listener(move |this, _, _, cx| {
                             this.toggle_group(which, key.clone(), cx);
                             cx.stop_propagation();
                         }))
@@ -634,6 +642,7 @@ impl Workspace {
                 div().mt(px(6.)).flex().flex_row().child(
                     div()
                         .id(("pane-chip", ix))
+                        .a11y_button("Link this file")
                         .flex()
                         .flex_row()
                         .items_center()
@@ -666,6 +675,7 @@ impl Workspace {
         let button = link.filter(|_| !outgoing).map(|(source, target, mention)| {
             div()
                 .id(("pane-link", ix))
+                .a11y_button("Link")
                 .absolute()
                 .top(px(2.))
                 .right(px(24.))
@@ -678,7 +688,7 @@ impl Workspace {
                 .cursor_pointer()
                 .invisible()
                 .group_hover("pane-match", |s| s.visible())
-                .on_click(cx.listener(move |this, _, window, cx| {
+                .a11y_on_click(cx.listener(move |this, _, window, cx| {
                     this.link_mention(source.clone(), target.clone(), mention.clone(), window, cx);
                     cx.stop_propagation();
                 }))
@@ -693,6 +703,7 @@ impl Workspace {
             let on = expanded.is_some();
             div()
                 .id(("pane-match-more", ix))
+                .a11y_toggle_button("Show more context", on)
                 .absolute()
                 .top(px(8.))
                 .right(px(6.))
@@ -703,7 +714,7 @@ impl Workspace {
                 .hover(|s| s.opacity(1.))
                 .cursor_pointer()
                 .tooltip(tooltip("Show more context"))
-                .on_click(cx.listener(move |this, _, _, cx| {
+                .a11y_on_click(cx.listener(move |this, _, _, cx| {
                     let path = path.clone();
                     this.toggle_backlink_match(path, offset, cx);
                     cx.stop_propagation();
@@ -720,6 +731,7 @@ impl Workspace {
         let entity = cx.entity();
         div()
             .id(("pane-match", ix))
+            .a11y_button(m.text.clone())
             .group("pane-match")
             .relative()
             .w_full()
@@ -731,7 +743,7 @@ impl Workspace {
             .flex_col()
             .cursor_pointer()
             .hover(move |s| s.bg(hover))
-            .on_click(cx.listener(move |this, _, _, cx| {
+            .a11y_on_click(cx.listener(move |this, _, _, cx| {
                 if let Some(path) = path.clone() {
                     this.open_file(path, None, cx);
                     if let Some(offset) = offset {
