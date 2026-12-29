@@ -8,6 +8,7 @@
 //! [`CanvasView::menu_pick`] dispatches on, so a menu's contents are a
 //! `Vec` of items and nothing else.
 
+use crate::a11y::Accessible;
 use crate::assets::icon;
 use crate::canvas::view::CanvasView;
 use crate::theme::Theme;
@@ -103,6 +104,7 @@ pub fn icon_row(
         row = row.child(
             div()
                 .id((prefix, ix))
+                .a11y_button(item.label)
                 .w(px(ICON_BUTTON))
                 .h(px(ICON_BUTTON))
                 .flex()
@@ -112,7 +114,9 @@ pub fn icon_row(
                 .cursor_pointer()
                 .hover(|s| s.bg(theme.bg_alt))
                 .tooltip(tooltip(item.label))
-                .on_click(cx.listener(move |this, _, window, cx| this.menu_pick(id, window, cx)))
+                .a11y_on_click(
+                    cx.listener(move |this, _, window, cx| this.menu_pick(id, window, cx)),
+                )
                 .child(icon(
                     item.icon,
                     crate::theme::ICON_SIZE,
@@ -155,11 +159,12 @@ pub fn context_menu(
         list = list.child(
             div()
                 .id(("canvas-context-item", ix))
+                .a11y_button(item.label)
                 .px_3()
                 .py_1()
                 .cursor_pointer()
                 .hover(|s| s.bg(theme.bg_alt))
-                .on_click(cx.listener(move |this, _, window, cx| {
+                .a11y_on_click(cx.listener(move |this, _, window, cx| {
                     this.close_context_menu(cx);
                     this.menu_pick(id, window, cx);
                 }))

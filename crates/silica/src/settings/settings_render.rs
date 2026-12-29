@@ -277,6 +277,12 @@ impl SettingsView {
                 let field = item.field.expect("checked above");
                 div()
                     .id(SharedString::from(format!("settings-field-{}", field.key)))
+                    .a11y_field_face(
+                        item.name.clone(),
+                        item.desc.clone(),
+                        value.clone(),
+                        field.placeholder,
+                    )
                     .min_w(px(160.))
                     .max_w(px(320.))
                     .px_2()
@@ -300,7 +306,7 @@ impl SettingsView {
                     } else {
                         value.clone()
                     })
-                    .on_click(cx.listener(move |this, _, window, cx| {
+                    .a11y_on_click(cx.listener(move |this, _, window, cx| {
                         // * Without this the click would bubble to the root and
                         //   be read as a click away from the field it just
                         //   opened, closing it again on the same frame.

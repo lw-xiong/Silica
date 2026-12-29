@@ -264,8 +264,15 @@ impl Render for BookmarksPane {
         let theme = cx.global::<Theme>().clone();
         let button =
             |id: &'static str, glyph: &'static str, event: fn(&mut Self, &mut Context<Self>)| {
+                let label = match id {
+                    "bookmark-add" => "Bookmark the active tab",
+                    "bookmark-group" => "New group",
+                    "bookmark-collapse" => "Collapse all",
+                    _ => glyph,
+                };
                 div()
                     .id(id)
+                    .a11y_button(label)
                     .w(px(24.))
                     .h(px(24.))
                     .flex()
@@ -276,7 +283,7 @@ impl Render for BookmarksPane {
                     .text_size(px(14.))
                     .text_color(theme.text_muted)
                     .hover(|s| s.bg(theme.bg_alt).text_color(theme.text))
-                    .on_click(cx.listener(move |this, _, _, cx| event(this, cx)))
+                    .a11y_on_click(cx.listener(move |this, _, _, cx| event(this, cx)))
                     .child(glyph)
             };
         // * Obsidian's header, in its order: "Bookmark the active tab...",

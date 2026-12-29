@@ -14,6 +14,7 @@
 //!
 //! Sections: state, input, painting, persistence.
 
+use crate::a11y::Accessible;
 use crate::assets::icon;
 use crate::canvas::cards::{Cards, TaskOrigin};
 use crate::canvas::menu::{self, IconItem, ListItem};
@@ -1979,6 +1980,7 @@ impl CanvasView {
             group = group.child(
                 div()
                     .id((prefix, ix))
+                    .a11y_button(control_label(id))
                     .w(px(CONTROL_BUTTON))
                     .h(px(CONTROL_BUTTON))
                     .flex()
@@ -1990,7 +1992,7 @@ impl CanvasView {
                             .hover(|s| s.bg(theme.canvas.control_group))
                     })
                     .tooltip(menu::tooltip(control_label(id)))
-                    .on_click(
+                    .a11y_on_click(
                         cx.listener(move |this, _, window, cx| this.control_pick(id, window, cx)),
                     )
                     .child(icon(glyph, 16.0, fg)),
@@ -2067,6 +2069,7 @@ impl CanvasView {
                       cx: &mut Context<Self>| {
             div()
                 .id(("canvas-card-menu", ix))
+                .a11y_button(label)
                 .w(px(CARD_MENU_BUTTON))
                 .h(px(CARD_MENU_BUTTON))
                 .flex()
@@ -2077,7 +2080,7 @@ impl CanvasView {
                         .hover(|s| s.bg(theme.canvas.control_group))
                 })
                 .tooltip(menu::tooltip(label))
-                .on_click(cx.listener(move |this, _, _, cx| match ix {
+                .a11y_on_click(cx.listener(move |this, _, _, cx| match ix {
                     0 => this.add_card_at_center(cx),
                     1 => cx.emit(CanvasEvent::PickFile(FilePick::Note)),
                     _ => cx.emit(CanvasEvent::PickFile(FilePick::Media)),
@@ -2233,6 +2236,7 @@ impl CanvasView {
                           cx: &mut Context<Self>| {
                 div()
                     .id(("canvas-swatch", ix))
+                    .a11y_button(format!("Card colour {}", ix + 1))
                     .w(px(SWATCH))
                     .h(px(SWATCH))
                     .rounded_full()
@@ -2241,7 +2245,7 @@ impl CanvasView {
                     .border_1()
                     .border_color(theme.border)
                     .hover(|s| s.border_color(theme.text))
-                    .on_click(cx.listener(move |this, _, _, cx| {
+                    .a11y_on_click(cx.listener(move |this, _, _, cx| {
                         this.palette_open = false;
                         this.set_color(color, cx)
                     }))
