@@ -304,6 +304,7 @@ impl Editor {
             spans,
             code,
             &self.palette,
+            self.line_is_rtl(line),
         ))
     }
 

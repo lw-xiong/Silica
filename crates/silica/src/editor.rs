@@ -31,6 +31,7 @@ use crate::reading::model::{
 };
 use crate::reading::view::{LinkHandler, PropertiesHost, ReadingView, Renderer, ToggleHandler};
 use crate::reading::view::{TableAction, TableHost};
+use crate::rtl::{rtl_row_origin, rtl_rows, RtlRows};
 
 use crate::suggest::SuggestState;
 use crate::text_input::{InputEvent, TextInput};
@@ -52,6 +53,7 @@ use silica_markdown::highlight::{flatten, highlight_lines, HighlightKind, Highli
 use silica_markdown::{Block, BlockKind, Document, HighlightColor};
 use silica_spell::Speller;
 use silica_suggest::{self as suggest};
+use silica_text::bidi::{line_direction, Direction};
 use silica_text::table::{self, TableCommand};
 use silica_text::vim;
 use silica_text::{
@@ -441,11 +443,17 @@ pub(crate) struct Shaped {
     display: DisplayLine,
     line: WrappedLine,
     row_height: Pixels,
+    /// Set when the line runs right to left: its rows, broken and right-aligned
+    /// here rather than by gpui, whose wrapping and byte-to-x maps assume LTR.
+    rtl: Option<RtlRows>,
 }
 
 impl Shaped {
     fn rows(&self) -> usize {
-        self.line.wrap_boundaries().len() + 1
+        match &self.rtl {
+            Some(rtl) => rtl.rows.len().max(1),
+            None => self.line.wrap_boundaries().len() + 1,
+        }
     }
 
     fn height(&self) -> Pixels {
@@ -453,12 +461,16 @@ impl Shaped {
     }
 
     /// The display byte each wrapped row after the first begins at.
-    fn row_starts(&self) -> impl Iterator<Item = usize> + '_ {
+    fn row_starts(&self) -> Vec<usize> {
+        if let Some(rtl) = &self.rtl {
+            return rtl.rows.iter().skip(1).map(|r| r.range.start).collect();
+        }
         let layout = &self.line.unwrapped_layout;
         self.line
             .wrap_boundaries()
             .iter()
             .map(move |b| layout.runs[b.run_ix].glyphs[b.glyph_ix].index)
+            .collect()
     }
 
     /// The wrapped row and x of source byte `col`.
@@ -467,7 +479,10 @@ impl Shaped {
             return (0, px(0.));
         }
         let d = self.display.to_display(col);
-        if self.row_starts().any(|start| start == d) {
+        if let Some(rtl) = &self.rtl {
+            return rtl.caret(d);
+        }
+        if self.row_starts().contains(&d) {
             // * gpui reports a byte that falls on a wrap point at the right
             //   edge of the row before, which strands the caret a row above
             //   the text it is in and leaves Home with nowhere for End to go.
@@ -482,6 +497,12 @@ impl Shaped {
     /// The display byte nearest `x` on `row`.
     fn display_index_at(&self, x: Pixels, row: usize) -> usize {
         let row = row.min(self.rows() - 1);
+        if let Some(rtl) = &self.rtl {
+            let Some(r) = rtl.rows.get(row) else {
+                return 0;
+            };
+            return r.range.start + r.map.index_at(f32::from(x - rtl.offset(row)));
+        }
         self.line
             .closest_index_for_position(
                 point(x.max(px(0.)), self.row_height * row as f32),
@@ -501,6 +522,13 @@ impl Shaped {
     fn glyph_index_at(&self, x: Pixels, row: usize) -> Option<usize> {
         if row >= self.rows() {
             return None;
+        }
+        if let Some(rtl) = &self.rtl {
+            let r = rtl.rows.get(row)?;
+            return r
+                .map
+                .glyph_at(f32::from(x - rtl.offset(row)))
+                .map(|b| r.range.start + b);
         }
         self.line
             .index_for_position(point(x, self.row_height * row as f32), self.row_height)
@@ -1223,6 +1251,20 @@ impl Editor {
 
     /// Switches between Live Preview and Source mode. Widgets are only
     /// built for Live Preview, so switching to it parses again.
+    /// Whether `line` runs right to left: by its first strong character,
+    /// else the nearest line above's, else `rightToLeft`.
+    fn line_is_rtl(&self, line: usize) -> bool {
+        if line >= self.buf.line_count() {
+            return false;
+        }
+        let base = if self.right_to_left {
+            Direction::Rtl
+        } else {
+            Direction::Ltr
+        };
+        line_direction(|i| self.buf.line_text(i), line, base, 256) == Direction::Rtl
+    }
+
     pub fn set_live_preview(&mut self, on: bool, cx: &mut Context<Self>) {
         if self.live_preview != on {
             self.live_preview = on;
@@ -3539,7 +3581,11 @@ fn shape_display(
     spans: &[HighlightSpan],
     code: &[CodeRun],
     p: &Palette,
+    rtl: bool,
 ) -> Shaped {
+    // * A code block's lines run left to right whatever their text (Obsidian
+    //   1.15.0 kept them ltr under a rtl dir).
+    let rtl = rtl && !display.decor.code_block;
     let mut runs = runs_for_display(&display, spans, code, style, p);
     fit_runs(&mut runs, &display.text);
     let size = font_size * display.scale;
@@ -3555,12 +3601,14 @@ fn shape_display(
             SharedString::from(display.text.clone()),
             size,
             &runs,
-            wrap_width,
+            // * A right-to-left line is broken into rows below, not by gpui.
+            if rtl { None } else { wrap_width },
             None,
         )
         .ok()
         .and_then(|lines| lines.into_iter().next())
         .unwrap_or_default();
+    let rtl = rtl.then(|| rtl_rows(window, &display.text, &line, &runs, size, wrap_width));
     // * A line with a tall inline formula (a fraction, a sum with limits)
     //   grows to hold it, the way CodeMirror's line grows around an inline
     //   widget; every wrapped row of the line shares the height.
@@ -3584,6 +3632,7 @@ fn shape_display(
         display,
         line,
         row_height,
+        rtl,
     }
 }
 
@@ -3882,6 +3931,7 @@ impl Element for EditorElement {
                     spans,
                     code,
                     &palette,
+                    editor.line_is_rtl(line),
                 );
                 let rows = shaped.rows();
                 let rh = shaped.row_height;
@@ -4146,6 +4196,7 @@ impl Element for EditorElement {
                             .map(Vec::as_slice)
                             .unwrap_or(&[]),
                         &palette,
+                        editor.line_is_rtl(cursor_line_ix),
                     ))
                 });
             if !focused {
@@ -4379,30 +4430,60 @@ impl Element for EditorElement {
                     );
                 }
                 // * Run backgrounds (code, highlights) are a separate pass.
-                let _ = shaped.line.paint_background(
-                    origin,
-                    visible.row_height,
-                    if right_to_left {
-                        TextAlign::Right
-                    } else {
-                        TextAlign::Left
-                    },
-                    None,
-                    window,
-                    cx,
-                );
-                let _ = shaped.line.paint(
-                    origin,
-                    visible.row_height,
-                    if right_to_left {
-                        TextAlign::Right
-                    } else {
-                        TextAlign::Left
-                    },
-                    None,
-                    window,
-                    cx,
-                );
+                //   A right-to-left line paints row by row, each row already
+                //   right-aligned in the text's width.
+                if let Some(rtl) = &shaped.rtl {
+                    for (r, row) in rtl.rows.iter().enumerate() {
+                        let at = rtl_row_origin(origin, rtl, r, px(0.));
+                        let _ = row.line.paint_background(
+                            at,
+                            visible.row_height,
+                            TextAlign::Left,
+                            None,
+                            window,
+                            cx,
+                        );
+                    }
+                } else {
+                    let _ = shaped.line.paint_background(
+                        origin,
+                        visible.row_height,
+                        if right_to_left {
+                            TextAlign::Right
+                        } else {
+                            TextAlign::Left
+                        },
+                        None,
+                        window,
+                        cx,
+                    );
+                }
+                if let Some(rtl) = &shaped.rtl {
+                    for (r, row) in rtl.rows.iter().enumerate() {
+                        let at = rtl_row_origin(origin, rtl, r, px(0.));
+                        let _ = row.line.paint(
+                            at,
+                            visible.row_height,
+                            TextAlign::Left,
+                            None,
+                            window,
+                            cx,
+                        );
+                    }
+                } else {
+                    let _ = shaped.line.paint(
+                        origin,
+                        visible.row_height,
+                        if right_to_left {
+                            TextAlign::Right
+                        } else {
+                            TextAlign::Left
+                        },
+                        None,
+                        window,
+                        cx,
+                    );
+                }
                 // * Inline formulas over their placeholders, on the text
                 //   baseline and centred in the placeholder's slack, in the
                 //   text colour: rendered math is not markup.
