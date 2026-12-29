@@ -1,22 +1,23 @@
 ---
 title: Releases
 layout: page
-description: Every release of Silica, what landed in each, and where the archives live. v1.0.1 is current, published 21 December 2026, MIT.
+description: Every release of Silica, what landed in each, and where the archives live. v1.1.0 is current, published 29 December 2026, MIT.
 ---
 <section class="hero" style="padding-bottom:24px">
-  <span class="badge pre">Current: v1.0.1 · 21 Dec 2026 · MIT</span>
+  <span class="badge pre">Current: v1.1.0 · 29 Dec 2026 · MIT</span>
   <h1>Releases</h1>
   <p class="lede">
     A <code>v*</code> tag pushed to the repository builds the <code>silica</code> binary and
-    publishes one archive per platform with a <code>.sha256</code> checksum beside each.
-    Five releases are published on the forge — v1.0.1, v1.0.0, v0.9.64, v0.6.0 and v0.5.17 — and the tags
-    between and before them are source tags: the work landed there, but their archives are
-    not on the forge today.
+    publishes one archive per platform, plus a Linux AppImage, with a <code>.sha256</code>
+    checksum beside each. Six releases are published on the forge — v1.1.0, v1.0.1, v1.0.0,
+    v0.9.64, v0.6.0 and v0.5.17 — and the tags between and before them are source tags: the
+    work landed there, but their archives are not on the forge today.
   </p>
   <div class="btn-row">
-    <a class="btn primary" href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-1.0.1-x86_64-unknown-linux-gnu.tar.gz">Linux x86-64</a>
-    <a class="btn" href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-1.0.1-x86_64-pc-windows-msvc.zip">Windows x86-64</a>
-    <a class="btn" href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-1.0.1-x86_64-apple-darwin.tar.gz">macOS Apple silicon</a>
+    <a class="btn primary" href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-1.1.0-x86_64-unknown-linux-gnu.tar.gz">Linux x86-64</a>
+    <a class="btn" href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-1.1.0-x86_64.AppImage">Linux AppImage</a>
+    <a class="btn" href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-1.1.0-x86_64-pc-windows-msvc.zip">Windows x86-64</a>
+    <a class="btn" href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-1.1.0-x86_64-apple-darwin.tar.gz">macOS Apple silicon</a>
     <a class="btn" href="/download/">Platform notes</a>
   </div>
   <p class="dim small" style="margin-top:22px">
@@ -27,20 +28,21 @@ description: Every release of Silica, what landed in each, and where the archive
 </section>
 
 <section class="band">
-  <h2>v1.0.1 — the current release</h2>
+  <h2>v1.1.0 — the current release</h2>
   <p class="lede">
-    Released 21 December 2026. Silica 1.0.1 — editor, canvas and search refinements over
-    1.0.0, plus the Format converter. The state of the app at this tag is the one the
-    <a href="/">front page</a> and the <a href="/docs/">manual</a> describe: the reader
-    and the writer are both complete, plugins included.
+    Released 29 December 2026. Silica 1.1.0 — accessibility throughout the drawn controls,
+    right-to-left text in the editor and reading view, the 0.3 UI stack with the accessibility
+    tree exposed over the control socket, syntax highlighting in 180+ languages with
+    <code>--code-*</code> theme tokens, Slides, restricted mode, search <code>path:</code>
+    hits, and a Linux AppImage beside the archives.
   </p>
   <div class="grid">
     <div class="card">
       <span class="k">Downloads</span>
       <h3>One archive per platform</h3>
       <p>Each release publishes a <code>.tar.gz</code> for Linux x86-64 and macOS Apple
-      silicon and a <code>.zip</code> for Windows x86-64, each named for its tag with a
-      <code>.sha256</code> beside it. GitHub resolves
+      silicon, a <code>.zip</code> for Windows x86-64 and a <code>.AppImage</code> for Linux
+      x86-64, each named for its tag with a <code>.sha256</code> beside it. GitHub resolves
       <code>/releases/latest/download/<name></code> by exact file name, so use the
       tagged name or the release page, not a versionless one.</p>
     </div>
@@ -62,7 +64,7 @@ description: Every release of Silica, what landed in each, and where the archive
     </div>
   </div>
   <p class="dim small" style="margin-top:18px">
-    <a href="https://github.com/lw-xiong/Silica/releases/tag/v1.0.1">The commit-level notes for v1.0.1 →</a>
+    <a href="https://github.com/lw-xiong/Silica/releases/tag/v1.1.0">The commit-level notes for v1.1.0 →</a>
   </p>
 </section>
 
@@ -70,7 +72,7 @@ description: Every release of Silica, what landed in each, and where the archive
   <h2>The other published releases</h2>
   <p class="lede">
     The headline of each, with the full commit list on the forge. Nothing here has been
-    yanked: both releases and their archives are still on the forge.
+    yanked: every release and its archives are still on the forge.
   </p>
   <div class="table-scroll">
     <table>
@@ -78,6 +80,31 @@ description: Every release of Silica, what landed in each, and where the archive
         <tr><th>Version</th><th>Date</th><th>What it was</th><th>Notes</th></tr>
       </thead>
       <tbody>
+        <tr>
+          <td><strong>1.0.1</strong></td>
+          <td>21 Dec 2026</td>
+          <td>Editor, canvas and search refinements over 1.0.0, plus the Format converter:
+          Source-mode heading line heights, named code-fence flairs, the sized gutter with
+          caret-lit indent guides, canvas Align/Arrange/Distribute, search over no-query
+          results, and <code>editor:copy</code> from a reading leaf.</td>
+          <td><a href="https://github.com/lw-xiong/Silica/releases/tag/v1.0.1">v1.0.1</a></td>
+        </tr>
+        <tr>
+          <td><strong>1.0.0</strong></td>
+          <td>21 Dec 2026</td>
+          <td>The first release build: the reader, the writer, the full core-plugin set and
+          the Android companion out of early alpha, with the Vim engine, themes, plugins in a
+          per-plugin host, both MCP servers and the control socket.</td>
+          <td><a href="https://github.com/lw-xiong/Silica/releases/tag/v1.0.0">v1.0.0</a></td>
+        </tr>
+        <tr>
+          <td><strong>0.9.64</strong></td>
+          <td>28 Nov 2026</td>
+          <td>The last 0.9 tag: release plumbing — a <code>url</code> bump for the audit and
+          contents-write for the release job. The 0.9 line carried the current feature
+          surface as it stood before 1.0.</td>
+          <td><a href="https://github.com/lw-xiong/Silica/releases/tag/v0.9.64">v0.9.64</a></td>
+        </tr>
         <tr>
           <td><strong>0.6.0</strong></td>
           <td>8 Nov 2026</td>
@@ -114,7 +141,7 @@ description: Every release of Silica, what landed in each, and where the archive
 <section class="band">
   <h2>The source tags</h2>
   <p class="lede">
-    Nineteen of the twenty-two tags are source tags between and before the published
+    Nineteen of the twenty-five tags are source tags between and before the published
     releases. The work landed in them and the tags still build, but no archives were
     published for them on the forge. Each links to its tag page, and the compare view
     between two of them is the changelog.
@@ -172,10 +199,11 @@ description: Every release of Silica, what landed in each, and where the archive
     </table>
   </div>
   <p class="dim small" style="margin-top:18px">
-    Silica is before 1.0 and the minor number is where the work shows: 0.1 was the reader,
-    0.2 the writer, 0.3 the shell and the other platforms, 0.5 through 0.7 the feature
-    surface — canvas, PDF, plugins, quick capture, the task dashboard — and 0.9 the current
-    line. A tag with a hyphen in it would be published as a prerelease and is not what the
-    addresses above resolve to.
+    The minor number is where the work shows: 0.1 was the reader, 0.2 the writer, 0.3 the
+    shell and the other platforms, 0.5 through 0.7 the feature surface — canvas, PDF, plugins,
+    quick capture, the task dashboard — 0.9 the pre-1.0 hardening, and 1.x the release line:
+    1.0 the first build and 1.1 accessibility, RTL, slides and the AppImage. A tag with a
+    hyphen in it would be published as a prerelease and is not what the addresses above
+    resolve to.
   </p>
 </section>

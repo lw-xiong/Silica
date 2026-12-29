@@ -9,7 +9,7 @@ tags:
 The reference development machine runs NixOS on Wayland with an NVIDIA GPU. The GPUI app links libxcb and libxkbcommon and loads Wayland, Vulkan, and GL at run time, so run cargo commands that touch the `silica` crate inside `nix-shell` (see `shell.nix` at the repository root).
 
 >[!warning] Pinned dependencies
-> `gpui` and `gpui_platform` are git dependencies pinned to a Zed release commit; the crates.io release crashes on NVIDIA. `libc` is pinned in `Cargo.lock` because an old `xattr` in gpui's tree needs a constant newer libc removed. Both pins are explained in the root `Cargo.toml`.
+> `gpui`, `gpui_platform` and the HTTP client are pinned to the 0.3.0 crates.io releases (see the note in `Cargo.toml`); the toolchain is pinned by `rust-toolchain.toml` to a stable new enough for gpui-macros. The lock file pins the rest, so build with `--locked`.
 
 ## Commands
 
