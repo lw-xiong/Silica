@@ -1,0 +1,49 @@
+name: codspeed
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  # Lets CodSpeed trigger a run on the default branch, e.g. for a new baseline.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  # CodSpeed authenticates the upload with GitHub's OIDC token, so the
+  # repository needs no CodSpeed secret.
+  id-token: write
+
+jobs:
+  benchmarks:
+    name: benchmarks (simulation)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # silica-bench links silica-plugins, which pulls in the audio stack
+      # (alsa) and the rest of the native libraries the test job installs.
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev \
+            libfontconfig1-dev libfreetype-dev libssl-dev pkg-config \
+            libvulkan1 mesa-vulkan-drivers libgbm-dev libasound2-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-codspeed
+
+      - name: Build the benchmarks
+        run: cargo codspeed build -p silica-bench -m simulation
+
+      - name: Run the benchmarks
+        uses: CodSpeedHQ/action@v5
+        with:
+          mode: simulation
+          run: cargo codspeed run -p silica-bench

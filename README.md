@@ -12,6 +12,7 @@
   <img alt="MIT" src="https://img.shields.io/badge/license-MIT-2b2b2b?style=flat-square">
   <img alt="Android companion" src="https://img.shields.io/badge/Android-companion-3ddc84?style=flat-square">
   <img alt="release v1.1.1" src="https://img.shields.io/badge/status-release%20v1.1.1-E8590C?style=flat-square">
+  <a href="https://app.codspeed.io/lw-xiong/Silica?utm_source=badge"><img src="https://img.shields.io/endpoint?url=https://codspeed.io/badge.json" alt="CodSpeed"/></a>
 </p>
 
 <p align="center">
@@ -222,6 +223,14 @@ cargo run --release -p silica-bench -- generate /tmp/test-vault --notes 20000
 cargo run --release -p silica-bench -- all /tmp/test-vault
 # subcommands: index | search <term> | parse | export <out>
 ```
+
+Every push to `main` and every pull request also runs the micro-benchmarks in
+`crates/silica-bench/benches` (Markdown parse, HTML render, metadata index, link
+resolution, search, quick-switcher fuzzy match, editor typing and undo) on
+[CodSpeed](https://app.codspeed.io/lw-xiong/Silica), in CPU simulation, which
+counts instructions instead of timing them, so results do not depend on the CI
+machine. A pull request gets a report of what got faster or slower. Run them
+locally with `just bench`, or `just bench-codspeed` for the CodSpeed numbers.
 
 ## Crates
 
