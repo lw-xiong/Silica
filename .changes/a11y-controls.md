@@ -11,3 +11,4 @@
 - Settings text rows show as named text inputs (`a11y_field_face`: row title, description, value, placeholder) that open on a client click; bookmark header buttons are named; canvas controls, card-menu buttons, colour swatches and the canvas context menus are named with `a11y_on_click`.
 - The file explorer's list is a tree (`explorer-list`, `a11y_tree`), with its rows as tree items.
 - `TextInput` can be named (`set_a11y_name`): its root becomes a TextInput node with the field's name, value and placeholder. The open setting field is named by its config key.
+- Every `TextInput` with a placeholder is named by it for assistive technology (Find, Search…, Select a command…, Find or create a note…), carrying its text as value.

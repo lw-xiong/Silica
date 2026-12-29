@@ -299,16 +299,20 @@ impl Focusable for TextInput {
 
 impl TextInput {
     pub fn new(placeholder: impl Into<SharedString>, cx: &mut Context<Self>) -> TextInput {
+        let placeholder: SharedString = placeholder.into();
+        // * A field with a placeholder (`Find`, `Search…`) is named by it for
+        //   assistive technology until a caller names it better.
+        let a11y_name = (!placeholder.is_empty()).then(|| placeholder.clone());
         TextInput {
             focus_handle: cx.focus_handle(),
             content: Content::default(),
             marked: None,
-            placeholder: placeholder.into(),
+            placeholder,
             pad_left: px(8.),
             pad_right: px(8.),
             layout: Layout::default(),
             dragging: false,
-            a11y_name: None,
+            a11y_name,
         }
     }
 
