@@ -1,23 +1,23 @@
 ---
 title: Releases
 layout: page
-description: Every release of Silica, what landed in each, and where the archives live. v1.1.0 is current, published 29 December 2026, MIT.
+description: Every release of Silica, what landed in each, and where the archives live. v1.1.1 is current, published 29 December 2026, MIT.
 ---
 <section class="hero" style="padding-bottom:24px">
-  <span class="badge pre">Current: v1.1.0 · 29 Dec 2026 · MIT</span>
+  <span class="badge pre">Current: v1.1.1 · 29 Dec 2026 · MIT</span>
   <h1>Releases</h1>
   <p class="lede">
     A <code>v*</code> tag pushed to the repository builds the <code>silica</code> binary and
     publishes one archive per platform, plus a Linux AppImage, with a <code>.sha256</code>
-    checksum beside each. Six releases are published on the forge — v1.1.0, v1.0.1, v1.0.0,
-    v0.9.64, v0.6.0 and v0.5.17 — and the tags between and before them are source tags: the
-    work landed there, but their archives are not on the forge today.
+    checksum beside each. Seven releases are published on the forge — v1.1.1, v1.1.0, v1.0.1,
+    v1.0.0, v0.9.64, v0.6.0 and v0.5.17 — and the tags between and before them are source
+    tags: the work landed there, but their archives are not on the forge today.
   </p>
   <div class="btn-row">
-    <a class="btn primary" href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-1.1.0-x86_64-unknown-linux-gnu.tar.gz">Linux x86-64</a>
-    <a class="btn" href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-1.1.0-x86_64.AppImage">Linux AppImage</a>
-    <a class="btn" href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-1.1.0-x86_64-pc-windows-msvc.zip">Windows x86-64</a>
-    <a class="btn" href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-1.1.0-x86_64-apple-darwin.tar.gz">macOS Apple silicon</a>
+    <a class="btn primary" href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-1.1.1-x86_64-unknown-linux-gnu.tar.gz">Linux x86-64</a>
+    <a class="btn" href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-1.1.1-x86_64.AppImage">Linux AppImage</a>
+    <a class="btn" href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-1.1.1-x86_64-pc-windows-msvc.zip">Windows x86-64</a>
+    <a class="btn" href="https://github.com/lw-xiong/Silica/releases/latest/download/silica-1.1.1-x86_64-apple-darwin.tar.gz">macOS Apple silicon</a>
     <a class="btn" href="/download/">Platform notes</a>
   </div>
   <p class="dim small" style="margin-top:22px">
@@ -28,13 +28,14 @@ description: Every release of Silica, what landed in each, and where the archive
 </section>
 
 <section class="band">
-  <h2>v1.1.0 — the current release</h2>
+  <h2>v1.1.1 — the current release</h2>
   <p class="lede">
-    Released 29 December 2026. Silica 1.1.0 — accessibility throughout the drawn controls,
-    right-to-left text in the editor and reading view, the 0.3 UI stack with the accessibility
-    tree exposed over the control socket, syntax highlighting in 180+ languages with
-    <code>--code-*</code> theme tokens, Slides, restricted mode, search <code>path:</code>
-    hits, and a Linux AppImage beside the archives.
+    Released 29 December 2026. Silica 1.1.1 — the AppImage now carries its update
+    metadata: the desktop entry inside it has the <code>X-AppImage-*</code> keys
+    (homepage, name, version, arch, update URL), the AppImage embeds
+    <code>gh-releases-zsync</code> update information, and every release publishes the
+    matching <code>.AppImage.zsync</code> beside the AppImage so AppImageUpdate and
+    AppManager can detect and fetch new versions.
   </p>
   <div class="grid">
     <div class="card">
@@ -64,7 +65,7 @@ description: Every release of Silica, what landed in each, and where the archive
     </div>
   </div>
   <p class="dim small" style="margin-top:18px">
-    <a href="https://github.com/lw-xiong/Silica/releases/tag/v1.1.0">The commit-level notes for v1.1.0 →</a>
+    <a href="https://github.com/lw-xiong/Silica/releases/tag/v1.1.0">The commit-level notes for v1.1.1 →</a>
   </p>
 </section>
 
@@ -80,6 +81,16 @@ description: Every release of Silica, what landed in each, and where the archive
         <tr><th>Version</th><th>Date</th><th>What it was</th><th>Notes</th></tr>
       </thead>
       <tbody>
+        <tr>
+          <td><strong>1.1.0</strong></td>
+          <td>29 Dec 2026</td>
+          <td>Accessibility throughout the drawn controls (the <code>a11y</code> module,
+          roles and names on every surface, <code>a11y_tree</code> on the control socket),
+          right-to-left text in the editor and reading view, the 0.3 UI stack, syntax
+          highlighting in 180+ languages with <code>--code-*</code> theme tokens, Slides,
+          restricted mode, search <code>path:</code> hits, and the first Linux AppImage.</td>
+          <td><a href="https://github.com/lw-xiong/Silica/releases/tag/v1.1.0">v1.1.0</a></td>
+        </tr>
         <tr>
           <td><strong>1.0.1</strong></td>
           <td>21 Dec 2026</td>
@@ -141,7 +152,7 @@ description: Every release of Silica, what landed in each, and where the archive
 <section class="band">
   <h2>The source tags</h2>
   <p class="lede">
-    Nineteen of the twenty-five tags are source tags between and before the published
+    Nineteen of the twenty-six tags are source tags between and before the published
     releases. The work landed in them and the tags still build, but no archives were
     published for them on the forge. Each links to its tag page, and the compare view
     between two of them is the changelog.

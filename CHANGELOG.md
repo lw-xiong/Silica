@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.1.1] - 2026-12-29
+
+### feat(release): AppImage update metadata and .zsync
+
+- The AppImage's desktop entry carries `X-AppImage-Homepage`, `X-AppImage-Name`, `X-AppImage-Version` (from the build's version at build time), `X-AppImage-Arch` and `X-AppImage-UpdateURL`, so AppImage managers such as AppManager identify the app and see new versions.
+- `appimagetool -u` embeds `gh-releases-zsync|lw-xiong|Silica|latest|silica-*-x86_64.AppImage.zsync` in the `.upd_info` section and `zsyncmake` writes `silica-<version>-x86_64.AppImage.zsync` beside the AppImage; the release workflow installs `zsync` and attaches the `.zsync` asset.
+
+### docs(site): the 1.1.0 asset sizes and published release
+
+- The download and home pages carry the 1.1.0 archives' sizes (Linux 28 MB, AppImage 27 MB, Windows 20 MB, macOS 20 MB) and the Releases page lists 1.1.0 as current with rows for 1.0.1, 1.0.0 and 0.9.64.
+
 ## [1.1.0] - 2026-12-29
 
 ### feat(a11y): accessibility tree descriptions for Silica's drawn controls

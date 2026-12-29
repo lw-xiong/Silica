@@ -15,17 +15,17 @@ Releases are published on [GitHub](https://github.com/lw-xiong/Silica/releases) 
 silicon — each with a `.sha256` checksum beside it. Linux also ships an AppImage.
 
 ```shell
-tar xf silica-1.1.0-x86_64-unknown-linux-gnu.tar.gz
-sha256sum -c silica-1.1.0-x86_64-unknown-linux-gnu.tar.gz.sha256   # the checksum beside it
+tar xf silica-1.1.1-x86_64-unknown-linux-gnu.tar.gz
+sha256sum -c silica-1.1.1-x86_64-unknown-linux-gnu.tar.gz.sha256   # the checksum beside it
 ./silica ~/notes
 ```
 
-On Linux the same release carries `silica-1.1.0-x86_64.AppImage`: one executable with the
+On Linux the same release carries `silica-1.1.1-x86_64.AppImage`: one executable with the
 binary, desktop entry and icon theme inside, no installation or root needed.
 
 ```shell
-chmod +x silica-1.1.0-x86_64.AppImage
-./silica-1.1.0-x86_64.AppImage ~/notes
+chmod +x silica-1.1.1-x86_64.AppImage
+./silica-1.1.1-x86_64.AppImage ~/notes
 ```
 
 The AppImage embeds AppImage update information (`gh-releases-zsync`) and the release

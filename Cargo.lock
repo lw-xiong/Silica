@@ -5999,7 +5999,7 @@ dependencies = [
 
 [[package]]
 name = "silica"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "accesskit",
  "anyhow",
@@ -6054,7 +6054,7 @@ dependencies = [
 
 [[package]]
 name = "silica-ai"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "native-tls",
  "serde",
@@ -6063,7 +6063,7 @@ dependencies = [
 
 [[package]]
 name = "silica-bases"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "chrono",
  "indexmap",
@@ -6074,7 +6074,7 @@ dependencies = [
 
 [[package]]
 name = "silica-bench"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "rayon",
  "silica-cache",
@@ -6087,7 +6087,7 @@ dependencies = [
 
 [[package]]
 name = "silica-cache"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "serde",
  "serde_yaml",
@@ -6099,7 +6099,7 @@ dependencies = [
 
 [[package]]
 name = "silica-canvas"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "image",
  "resvg 0.45.1",
@@ -6111,7 +6111,7 @@ dependencies = [
 
 [[package]]
 name = "silica-commands"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "serde_json",
  "silica-formats",
@@ -6119,7 +6119,7 @@ dependencies = [
 
 [[package]]
 name = "silica-control"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -6128,7 +6128,7 @@ dependencies = [
 
 [[package]]
 name = "silica-flashcards"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "chrono",
  "serde",
@@ -6137,7 +6137,7 @@ dependencies = [
 
 [[package]]
 name = "silica-formats"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "indexmap",
  "serde",
@@ -6147,14 +6147,14 @@ dependencies = [
 
 [[package]]
 name = "silica-git"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "tempfile",
 ]
 
 [[package]]
 name = "silica-highlight"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "fancy-regex 0.16.2",
  "serde",
@@ -6163,7 +6163,7 @@ dependencies = [
 
 [[package]]
 name = "silica-lan-sync"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -6172,7 +6172,7 @@ dependencies = [
 
 [[package]]
 name = "silica-llm-mcp"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "libc",
  "native-tls",
@@ -6182,11 +6182,11 @@ dependencies = [
 
 [[package]]
 name = "silica-markdown"
-version = "1.1.0"
+version = "1.1.1"
 
 [[package]]
 name = "silica-math"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "ab_glyph",
  "ratex-font",
@@ -6198,7 +6198,7 @@ dependencies = [
 
 [[package]]
 name = "silica-mcp"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -6207,21 +6207,21 @@ dependencies = [
 
 [[package]]
 name = "silica-net"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "url",
 ]
 
 [[package]]
 name = "silica-pdf"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "hayro",
 ]
 
 [[package]]
 name = "silica-plugins"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "chrono",
  "cpal 0.16.0",
@@ -6240,7 +6240,7 @@ dependencies = [
 
 [[package]]
 name = "silica-search"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "regex",
  "serde_yaml",
@@ -6248,7 +6248,7 @@ dependencies = [
 
 [[package]]
 name = "silica-spell"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "md5",
  "silica-markdown",
@@ -6258,7 +6258,7 @@ dependencies = [
 
 [[package]]
 name = "silica-suggest"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "silica-cache",
  "silica-formats",
@@ -6269,11 +6269,11 @@ dependencies = [
 
 [[package]]
 name = "silica-templates"
-version = "1.1.0"
+version = "1.1.1"
 
 [[package]]
 name = "silica-text"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "regex",
  "serde",
@@ -6290,7 +6290,7 @@ dependencies = [
 
 [[package]]
 name = "silica-vault"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "indexmap",
  "libc",
