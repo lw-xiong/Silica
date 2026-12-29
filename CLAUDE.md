@@ -31,7 +31,7 @@ crates/silica-canvas    canvas model: viewport math, edge geometry, hit tests, s
 crates/silica-bases     the Bases expression language: statements parsed into Obsidian's own tree (no gpui)
 crates/silica-pdf       PDF rendering on hayro: pages to RGBA, outline, title, page text, the #page= subpath (no gpui)
 crates/silica-math      TeX math typeset on RaTeX (KaTeX-compatible): a drawing list in em units plus the KaTeX fonts (no gpui)
-crates/silica-bench     spike benchmarks: synthetic vault generator, index timer (bin)
+crates/silica-bench     spike benchmarks: synthetic vault generator, index timer (bin); divan benches run on CodSpeed
 docs/silica             Obsidian vault: spec and design notes (dogfooded by Silica)
 docs/silica-demo        Obsidian vault: the geology field guide the README recordings are made on
 tools/demo-vault        the typst source of the PDF that vault embeds
@@ -60,6 +60,7 @@ cargo run --release -p silica -- <vault> --synthetic 50000 --stress   # editor s
 cargo run --release -p silica -- <vault> --note X --source --type '[[al' [--accept enter]  # open the autocompletion popup (and press its keys) for a screenshot
 cargo run --release -p silica-bench -- generate <dir>   # synthetic 20k-note vault
 cargo run --release -p silica-bench -- index <vault>    # time scan/read/index/resolve, check the 2 s gate
+cargo bench -p silica-bench --benches   # divan micro-benchmarks; CI runs them on CodSpeed (.github/workflows/codspeed.yml)
 cargo fmt --all && cargo clippy --workspace --all-targets
 
 cd site && npm install && npm run build   # silica.cc -> site/dist/silica (exits 1 on a dead link)

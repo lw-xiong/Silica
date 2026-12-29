@@ -136,6 +136,15 @@ generate dir:
 index vault:
     cargo run --release -p silica-bench -- index "{{vault}}"
 
+# The divan micro-benchmarks (parse, render, index, links, search, editor); extra args filter
+bench *args:
+    cargo bench -p silica-bench --benches {{args}}
+
+# The same benchmarks under CodSpeed's CPU simulation, as the codspeed CI job runs them (needs cargo-codspeed and the codspeed CLI)
+bench-codspeed:
+    cargo codspeed build -p silica-bench -m simulation
+    codspeed run -m simulation -- cargo codspeed run -p silica-bench
+
 # ---- Lint ----------------------------------------------------------------
 
 # Format the workspace
