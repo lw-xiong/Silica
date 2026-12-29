@@ -57,6 +57,8 @@ mod quick_capture;
 mod reading;
 mod reminder;
 mod restricted;
+#[allow(dead_code)]
+mod rtl;
 mod search;
 mod settings;
 mod site;

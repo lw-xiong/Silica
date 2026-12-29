@@ -6282,6 +6282,7 @@ dependencies = [
  "silica-templates",
  "silica-vault",
  "tempfile",
+ "unicode-bidi",
  "unicode-segmentation",
 ]
 
