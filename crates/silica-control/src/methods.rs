@@ -402,6 +402,26 @@ pub const METHODS: &[MethodSpec] = &[
         ],
     ),
     m(
+        "a11y_tree",
+        "Return the accessibility tree the window last handed its platform: every node's role, \
+         name, value and states, nested, with the node that has the focus. Empty until \
+         assistive technology is listening.",
+        &[
+            p(
+                "raw",
+                ParamType::Bool,
+                false,
+                "Also return gpui's own dump under `raw`: the flat node table, and in a debug build the view and source line each node comes from. Default false.",
+            ),
+            p(
+                "window",
+                ParamType::Str,
+                false,
+                "Which window's tree: the main one when absent, or `capture` / `dashboard` to drive a floating feature window.",
+            ),
+        ],
+    ),
+    m(
         "read_file",
         "Read a vault file's bytes as text, exactly as they are on disk.",
         &[p(
