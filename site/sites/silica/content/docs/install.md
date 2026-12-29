@@ -28,6 +28,10 @@ chmod +x silica-1.1.0-x86_64.AppImage
 ./silica-1.1.0-x86_64.AppImage ~/notes
 ```
 
+The AppImage embeds AppImage update information (`gh-releases-zsync`) and the release
+publishes the matching `.zsync` file beside it, so AppImageUpdate and AppManager can
+update it in place; the desktop entry carries the `X-AppImage-*` metadata keys.
+
 > **Warning** Nothing is code signed or notarized. Linux is the platform Silica is developed on
 > and the one that gets the hours; since 0.3.1 the Windows and macOS builds are run on real
 > hardware too, each drawing its own platform's window. On macOS, Gatekeeper

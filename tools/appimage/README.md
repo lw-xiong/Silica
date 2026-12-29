@@ -30,9 +30,29 @@ Wayland `app_id` the window sets, so the task bar picks up the icon.
 `tools/appimage/build.sh` needs `appimagetool`: set `APPIMAGETOOL`, have it on
 `PATH`, or let the script fetch the continuous release into
 `$XDG_CACHE_HOME/silica-appimagetool`. It extracts the tool when FUSE is not
-available (`APPIMAGE_EXTRACT_AND_RUN=1`). The release workflow runs the script
-on the Linux job and attaches the AppImage and its `.sha256` beside the
+available (`APPIMAGE_EXTRACT_AND_RUN=1`), and needs `zsyncmake` (the `zsync`
+package) for the update file. The release workflow runs the script on the Linux
+job and attaches the AppImage, its `.sha256` and its `.zsync` beside the
 `.tar.gz`.
+
+## Updates
+
+The desktop entry inside the AppImage carries the AppImage metadata keys —
+`X-AppImage-Homepage`, `X-AppImage-Name`, `X-AppImage-Version` (the build's
+version, not a literal), `X-AppImage-Arch` and `X-AppImage-UpdateURL` — which
+AppImage managers such as AppManager read to identify the app and detect new
+releases.
+
+The AppImage also embeds its update information in the `.upd_info` ELF section
+(`--appimage-updateinformation` prints it):
+
+```
+gh-releases-zsync|lw-xiong|Silica|latest|silica-*-x86_64.AppImage.zsync
+```
+
+and `appimagetool -u` has `zsyncmake` write `silica-<version>-x86_64.AppImage.zsync`
+beside it. That `.zsync` is published as a release asset, so AppImageUpdate and
+AppManager can download the changed blocks instead of the whole AppImage.
 
 ## Requirements on the target machine
 
