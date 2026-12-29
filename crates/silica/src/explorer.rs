@@ -2062,6 +2062,8 @@ impl Render for FileExplorer {
             //   stops propagation so only one of the two menus opens.
             .child(
                 div()
+                    .id("explorer-list")
+                    .a11y_tree()
                     .flex_1()
                     .w_full()
                     .min_h(px(0.))
